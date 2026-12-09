@@ -20,6 +20,7 @@ import com.messenger.app.ui.chat.ChatScreen
 import com.messenger.app.ui.chats.ChatsScreen
 import com.messenger.app.ui.folders.FoldersScreen
 import com.messenger.app.ui.reports.ReportsScreen
+import com.messenger.app.ui.splash.SplashScreen
 import com.messenger.app.ui.subscription.SubscriptionScreen
 import com.messenger.app.ui.verification.VerificationScreen
 import kotlinx.coroutines.launch
@@ -34,6 +35,7 @@ fun AppNavHost() {
     val socket = remember { SocketManager(session) }
     val scope = rememberCoroutineScope()
 
+    var showSplash by remember { mutableStateOf(true) }
     var start by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         start = if (session.isLoggedIn()) "chats" else "auth"
@@ -43,8 +45,11 @@ fun AppNavHost() {
         }
     }
     if (start == null) return
+    if (showSplash) {
+        SplashScreen(onFinished = { showSplash = false })
+        return
+    }
 
-    // глобальный слушатель входящих звонков — показываем уведомление/переход
     LaunchedEffect(Unit){
         launch { socket.callIncoming.collect { call -> nav.navigate("call/${call.id}/0/${call.type=="video"}/${call.caller_id}") } }
     }

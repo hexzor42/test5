@@ -236,6 +236,7 @@ private fun filtered(chats: List<ChatDto>, filter: String) = when(filter){
     else -> chats
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChatRow(chat: ChatDto, isPinned: Boolean, onClick: () -> Unit, onLongClick: ()->Unit){
     val subtitle = when {

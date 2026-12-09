@@ -842,6 +842,7 @@ private fun RecordingBar(recordSec: Int, onCancel: ()->Unit, onSend: ()->Unit){
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VoiceBubble(isPlaying: Boolean, isMine: Boolean, durationSec: Int, onTogglePlay: ()->Unit, onLongClick: ()->Unit){
     val infinite = rememberInfiniteTransition(label="playWave")
