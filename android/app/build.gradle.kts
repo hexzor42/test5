@@ -59,7 +59,7 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging")
     implementation("com.google.firebase:firebase-analytics")
     // WebRTC for voice/video calls
-    implementation("org.webrtc:google-webrtc:1.0.32006")
+    implementation("io.getstream:stream-webrtc-android:1.3.10")
     // Accompanist permissions for camera/mic
     implementation("com.google.accompanist:accompanist-permissions:0.32.0")
 }
