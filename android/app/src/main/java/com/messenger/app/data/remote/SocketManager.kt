@@ -72,10 +72,10 @@ class SocketManager(private val session: SessionManager) {
             on("story:reaction") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _storyReaction.tryEmit(StoryReactionEvent(o.getInt("storyId"), o.getString("emoji"), o.getInt("userId"))) } catch(e: Exception){} }
             on("bot:callback") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _botCallback.tryEmit(BotCallbackEvent(o.getInt("botId"), o.getInt("messageId"), o.getInt("userId"), o.getString("data"))) } catch(e: Exception){} }
             on("bot:answer_callback") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _botCallback.tryEmit(BotCallbackEvent(o.getInt("botId"), -1, -1, o.optString("text"))) } catch(e: Exception){} }
-            on("sfu:room_created") { _sfuRoom.tryEmit(SfuRoomEvent(org.json.JSONObject(a[0].toString()).getInt("id"))) }
-            on("sfu:room_ended") { _sfuRoom.tryEmit(SfuRoomEvent(org.json.JSONObject(a[0].toString()).getInt("roomId"))) }
+            on("sfu:room_created") { a -> _sfuRoom.tryEmit(SfuRoomEvent(org.json.JSONObject(a[0].toString()).getInt("id"))) }
+            on("sfu:room_ended") { a -> _sfuRoom.tryEmit(SfuRoomEvent(org.json.JSONObject(a[0].toString()).getInt("roomId"))) }
             on("sfu:participant_joined") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _sfuRoom.tryEmit(SfuRoomEvent(o.getInt("roomId"))) } catch(e: Exception){} }
-            on("sfu:participant_left") { _sfuRoom.tryEmit(SfuRoomEvent(org.json.JSONObject(a[0].toString()).getInt("roomId"))) }
+            on("sfu:participant_left") { a -> _sfuRoom.tryEmit(SfuRoomEvent(org.json.JSONObject(a[0].toString()).getInt("roomId"))) }
             on("sfu:offer") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _sfuOffer.tryEmit(SfuEvent(o.getInt("roomId"), o.getInt("fromId"), o.getString("offer"))) } catch(e: Exception){} }
             on("sfu:answer") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _sfuAnswer.tryEmit(SfuEvent(o.getInt("roomId"), o.getInt("fromId"), o.getString("answer"))) } catch(e: Exception){} }
             on("sfu:ice") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _sfuIce.tryEmit(SfuIceEvent(o.getInt("roomId"), o.getInt("fromId"), o.getString("candidate"))) } catch(e: Exception){} }

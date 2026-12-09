@@ -46,7 +46,7 @@ fun AppNavHost() {
 
     // глобальный слушатель входящих звонков — показываем уведомление/переход
     LaunchedEffect(Unit){
-        launch { socket.callIncoming.collect { call -> nav.navigate("call/${call.id}/0/${call.type=='video'}") } }
+        launch { socket.callIncoming.collect { call -> nav.navigate("call/${call.id}/0/${call.type=="video"}") } }
     }
 
     NavHost(navController = nav, startDestination = start!!) {

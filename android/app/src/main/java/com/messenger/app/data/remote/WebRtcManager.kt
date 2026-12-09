@@ -2,6 +2,7 @@ package com.messenger.app.data.remote
 
 import android.content.Context
 import org.webrtc.*
+import org.webrtc.audio.JavaAudioDeviceModule
 
 /**
  * WebRTC manager — голос/видео звонки как в Telegram.
@@ -19,7 +20,7 @@ class WebRtcManager(private val ctx: Context, private val socket: SocketManager)
     init {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(ctx).createInitializationOptions())
         factory = PeerConnectionFactory.builder()
-            .setAudioDeviceModule(JavaAudioDeviceModule.builder(ctx).createAudioDeviceModule().also { it.setMicrophoneMute(false) })
+            .setAudioDeviceModule(JavaAudioDeviceModule.builder(ctx).createAudioDeviceModule())
             .createPeerConnectionFactory()
     }
 
@@ -36,6 +37,7 @@ class WebRtcManager(private val ctx: Context, private val socket: SocketManager)
             override fun onIceCandidatesRemoved(p0: Array<out IceCandidate>?) {}
             override fun onSignalingChange(p0: PeerConnection.SignalingState?) {}
             override fun onIceConnectionChange(p0: PeerConnection.IceConnectionState?) {}
+            override fun onIceConnectionReceivingChange(p0: Boolean) {}
             override fun onConnectionChange(p0: PeerConnection.PeerConnectionState?) {}
             override fun onIceGatheringChange(p0: PeerConnection.IceGatheringState?) {}
             override fun onAddStream(p0: MediaStream?) {}
@@ -98,10 +100,10 @@ class WebRtcManager(private val ctx: Context, private val socket: SocketManager)
     fun hangup(){ try{ socket.callHangup(remoteId, callId); pc?.close() } catch(e: Exception){}; pc=null }
 
     private open class SdpObserver: org.webrtc.SdpObserver{
-        override fun onCreateSuccess(p0: SessionDescription?){}
-        override fun onSetSuccess(){}
-        override fun onCreateFailure(p0:String?){}
-        override fun onSetFailure(p0:String?){}
+        override fun onCreateSuccess(desc: SessionDescription?) {}
+        override fun onSetSuccess() {}
+        override fun onCreateFailure(msg: String?) {}
+        override fun onSetFailure(msg: String?) {}
     }
     private class SdpObserverNoop: SdpObserver()
 }

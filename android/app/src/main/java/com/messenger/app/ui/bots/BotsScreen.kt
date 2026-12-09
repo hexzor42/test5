@@ -78,7 +78,7 @@ fun BotsScreen(api: ApiService, onBack:()->Unit){
                     ListItem(headlineContent={ Text("🤖 @${b.username} — ${b.displayName}") },
                         supportingContent={ Text("токен: ${b.token?.take(20)}…\n${b.description ?: ""}") },
                         leadingContent={ Icon(Icons.Default.SmartToy,null) },
-                        modifier = androidx.compose.foundation.clickable(onClick = { selectedBotId = b.id; showCrypto=true }))
+                        modifier = Modifier.clickable(onClick = { selectedBotId = b.id; showCrypto=true }))
                     Divider()
                 }
             }

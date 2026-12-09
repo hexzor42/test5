@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,6 +17,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -45,7 +48,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.text.SimpleDateFormat
 import java.util.*
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: CryptoManager, onBack: () -> Unit, onCall: (chatId:Int, peerId:Int, isVideo:Boolean)->Unit = { _,_,_->}) {
     val ctx = LocalContext.current
@@ -96,17 +99,20 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
         launch { socket.newMessage.collect { raw ->
             if (raw.chatId != chatId) return@collect
             var m = raw
-            if (detail?.isEncrypted == true && m.isEncrypted && m.text != null) {
-                val key = crypto.getChatKey(chatId)
-                if (key != null) try { m = m.copy(text = crypto.aesDecrypt(m.text, key)) } catch(e: Exception) {}
+            if (detail?.isEncrypted == true && m.isEncrypted) {
+                val txt = m.text
+                if (txt != null) {
+                    val key = crypto.getChatKey(chatId)
+                    if (key != null) try { m = m.copy(text = crypto.aesDecrypt(txt, key)) } catch(e: Exception) {}
+                }
             }
             messages = messages + m; try { api.markRead(chatId, mapOf("lastId" to m.id)) } catch(e: Exception) {}
         }}
-        launch { socket.updated.collect { u -> var m=u; if (detail?.isEncrypted==true && m.isEncrypted && m.text!=null) { val k=crypto.getChatKey(chatId); if(k!=null) try{m=m.copy(text=crypto.aesDecrypt(m.text,k))}catch(e: Exception) {} }; messages = messages.map{ n -> if(n.id==m.id) m else n } } }
+        launch { socket.updated.collect { u -> var m=u; if (detail?.isEncrypted==true && m.isEncrypted) { val txt=m.text; if(txt!=null){ val k=crypto.getChatKey(chatId); if(k!=null) try{m=m.copy(text=crypto.aesDecrypt(txt,k))}catch(e: Exception) {} } }; messages = messages.map{ n -> if(n.id==m.id) m else n } } }
         launch { socket.deleted.collect { e -> if (e.chatId==chatId) messages = messages.map{ if(it.id==e.id) it.copy(deleted=true, text=null, fileUrl=null) else it } } }
         launch { socket.pinned.collect { e -> if(e.chatId==chatId) { detail = detail?.copy(pinnedMessageIds = if(e.pinned) detail!!.pinnedMessageIds + e.messageId else detail!!.pinnedMessageIds - e.messageId); messages = messages.map{ if(it.id==e.messageId) it.copy(isPinned=e.pinned) else it } } } }
         launch { socket.poll.collect { e -> messages = messages.map{ if(it.id==e.messageId) it.copy(poll=e.votes) else it } } }
-        launch { socket.reaction.collect { upd -> var m=upd; if(detail?.isEncrypted==true && m.isEncrypted && m.text!=null){ val k=crypto.getChatKey(chatId); if(k!=null) try{m=m.copy(text=crypto.aesDecrypt(m.text,k))}catch(e: Exception) {}}; messages = messages.map{ if(it.id==m.id) m else it } } }
+        launch { socket.reaction.collect { upd -> var m=upd; if(detail?.isEncrypted==true && m.isEncrypted){ val txt=m.text; if(txt!=null){ val k=crypto.getChatKey(chatId); if(k!=null) try{m=m.copy(text=crypto.aesDecrypt(txt,k))}catch(e: Exception) {}} }; messages = messages.map{ if(it.id==m.id) m else it } } }
         launch { socket.typing.collect { e -> if(e.chatId==chatId){ typingUser = if(e.isTyping) e.userId else null; if(e.isTyping){ delay(3000); typingUser=null } } } }
         launch { socket.chatUpdated.collect { if(it==chatId) detail = try{ api.chatDetail(chatId) } catch(e: Exception) { detail } } }
     }
@@ -405,6 +411,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                         onCopy={ clipboard.setText(AnnotatedString(msg.text ?: "")); Toast.makeText(ctx,"Скопировано",Toast.LENGTH_SHORT).show() },
                         onReact={ emoji -> socket.sendReaction(msg.id, emoji) },
                         onVote={ optId -> scope.launch{ try{ val votes=api.votePoll(msg.id, mapOf("optionId" to optId)); messages=messages.map{ if(it.id==msg.id) it.copy(poll=votes) else it } } catch(e: Exception) {} } },
+                        api=api,
                         onEnterForwardMode={ forwardMode=true; selectedForForward=setOf(msg.id) },
                         onReport={ reportMsg = msg }
                     )
@@ -492,6 +499,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun ReportDialog(title:String, onDismiss:()->Unit, onSend:(String,String)->Unit){
     var reason by remember{ mutableStateOf("spam") }
@@ -518,10 +526,12 @@ private fun ReportDialog(title:String, onDismiss:()->Unit, onSend:(String,String
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun MessageBubble(
     msg: MessageDto, isMine: Boolean, isPinned: Boolean, isPlaying: Boolean,
     forwardMode: Boolean, selected: Boolean,
+    api: com.messenger.app.data.remote.ApiService,
     onTogglePlay: ()->Unit, onReply:()->Unit, onEdit:()->Unit, onDelete:()->Unit,
     onForward:()->Unit, onToggleForward:()->Unit, onPin:()->Unit, onCopy:()->Unit, onReact:(String)->Unit,
     onVote:(Int)->Unit, onEnterForwardMode:()->Unit, onReport: ()->Unit = {}
@@ -644,6 +654,7 @@ private fun MessageBubble(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EmojiBar(onPick:(String)->Unit){
     val emojis=listOf("😀","😂","❤️","🔥","👍","🎉","😍","🤔","😢","🙏","⚡","✅","🌟","🍀","🎈","🚀","💬","📌","😎","🥳","🤩","😇","🫶","👏")
