@@ -75,8 +75,10 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
     var forwardTarget by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val recorder = remember { VoiceRecorder(ctx) }
-    val player = remember { VoicePlayer() }
+    val player = remember { VoicePlayer(ctx) }
     var playingUrl by remember { mutableStateOf<String?>(null) }
+    var showTopMenu by remember { mutableStateOf(false) }
+    DisposableEffect(Unit){ onDispose{ player.release() } }
     var forwardMode by remember { mutableStateOf(false) }
     var selectedForForward by remember { mutableStateOf(setOf<Int>()) }
 
@@ -209,29 +211,10 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                 },
                 navigationIcon = { IconButton(onClick=onBack){ Icon(Icons.Default.ArrowBack, null) } },
                 actions = {
-                    IconButton(onClick={
-                        // SFU групповой звонок
-                        scope.launch{
-                            try{
-                                val room = api.createSfuRoom(mapOf("chatId" to chatId, "title" to (detail?.title ?: "Групповой")))
-                                // навигация через колбэк нельзя напрямую — используем socket + nav
-                                Toast.makeText(ctx, "SFU комната ${room.id} создана", Toast.LENGTH_SHORT).show()
-                            } catch(e: Exception){ Toast.makeText(ctx, e.message ?: "Ошибка SFU", Toast.LENGTH_SHORT).show() }
-                        }
-                    }){ Icon(Icons.Default.Group, contentDescription="SFU групповой") }
-                    IconButton(onClick={
-                        val peerId = detail?.members?.firstOrNull{ it.id != detail?.ownerId }?.id ?: detail?.members?.firstOrNull()?.id ?: 0
-                        if(peerId!=0) onCall(chatId, peerId, false)
-                    }){ Icon(Icons.Default.Call, contentDescription="Звонок") }
-                    IconButton(onClick={
-                        val peerId = detail?.members?.firstOrNull{ it.id != detail?.ownerId }?.id ?: detail?.members?.firstOrNull()?.id ?: 0
-                        if(peerId!=0) onCall(chatId, peerId, true)
-                    }){ Icon(Icons.Default.Videocam, contentDescription="Видео") }
                     if (forwardMode) {
                         TextButton(onClick={ forwardMode=false; selectedForForward=emptySet() }){ Text("Отмена") }
                         if(selectedForForward.isNotEmpty()){
                             IconButton(onClick={
-                                // простой форвард: запросить targetChatId в диалоге
                                 if (forwardTarget.isNotBlank()) {
                                     scope.launch{
                                         for(id in selectedForForward){
@@ -240,35 +223,57 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                                         forwardMode=false; selectedForForward=emptySet(); Toast.makeText(ctx,"Переслано",Toast.LENGTH_SHORT).show()
                                     }
                                 } else {
-                                    // показать диалог ввода ID
                                     showForwardSheet = messages.firstOrNull{ it.id in selectedForForward }
                                 }
                             }){ Icon(Icons.Default.Send, null) }
                         }
                     } else {
+                        // основные 3 действия — всегда видны
+                        IconButton(onClick={
+                            val peerId = detail?.members?.firstOrNull{ it.id != detail?.ownerId }?.id ?: detail?.members?.firstOrNull()?.id ?: 0
+                            if(peerId!=0) onCall(chatId, peerId, false)
+                        }){ Icon(Icons.Default.Call, contentDescription="Звонок") }
+                        IconButton(onClick={
+                            val peerId = detail?.members?.firstOrNull{ it.id != detail?.ownerId }?.id ?: detail?.members?.firstOrNull()?.id ?: 0
+                            if(peerId!=0) onCall(chatId, peerId, true)
+                        }){ Icon(Icons.Default.Videocam, contentDescription="Видео") }
                         IconButton(onClick={
                             val pid = detail?.members?.firstOrNull{ it.id != meId }?.id
                             if(pid!=null) reportUserId = pid
                         }){ Icon(Icons.Default.Flag, contentDescription="Жалоба", tint=MaterialTheme.colorScheme.error) }
-                        IconButton(onClick={ showSearch=!showSearch }){ Icon(Icons.Default.Search, null) }
-                        IconButton(onClick={ filePicker.launch("*/*") }){ Icon(Icons.Default.AttachFile, null) }
-                        IconButton(onClick={ showPollDialog=true }){ Icon(Icons.Default.Poll, contentDescription="Опрос") }
-                        IconButton(onClick={
-                            scope.launch{
-                                val enabled = detail?.isEncrypted != true
-                                try{
-                                    if(enabled){
-                                        // создать AES ключ и сохранить локально
-                                        val aes = crypto.generateAesKey()
-                                        crypto.saveChatKey(chatId, aes)
-                                        // если direct — зашифровать ключ публичным ключом собеседника (демо: просто локально)
+                        // остальное — в меню ⋮
+                        Box {
+                            IconButton(onClick={ showTopMenu = true }){ Icon(Icons.Default.MoreVert, contentDescription="Меню") }
+                            DropdownMenu(expanded=showTopMenu, onDismissRequest={ showTopMenu=false }){
+                                DropdownMenuItem(text={ Text("🔍 Поиск") }, onClick={ showTopMenu=false; showSearch=!showSearch })
+                                DropdownMenuItem(text={ Text("📎 Файл") }, onClick={ showTopMenu=false; filePicker.launch("*/*") })
+                                DropdownMenuItem(text={ Text("📊 Опрос") }, onClick={ showTopMenu=false; showPollDialog=true })
+                                DropdownMenuItem(text={ Text(if(detail?.isEncrypted==true) "🔓 Выкл E2E" else "🔒 Вкл E2E") }, onClick={
+                                    showTopMenu=false
+                                    scope.launch{
+                                        val enabled = detail?.isEncrypted != true
+                                        try{
+                                            if(enabled){
+                                                val aes = crypto.generateAesKey()
+                                                crypto.saveChatKey(chatId, aes)
+                                            }
+                                            api.setEncrypted(chatId, mapOf("enabled" to enabled))
+                                            detail = api.chatDetail(chatId)
+                                            Toast.makeText(ctx, if(enabled) "🔒 E2E включено" else "🔓 E2E выключено", Toast.LENGTH_SHORT).show()
+                                        } catch(e: Exception) {}
                                     }
-                                    api.setEncrypted(chatId, mapOf("enabled" to enabled))
-                                    detail = api.chatDetail(chatId)
-                                    Toast.makeText(ctx, if(enabled) "🔒 E2E включено" else "🔓 E2E выключено", Toast.LENGTH_SHORT).show()
-                                } catch(e: Exception) {}
+                                })
+                                DropdownMenuItem(text={ Text("👥 SFU комната") }, onClick={
+                                    showTopMenu=false
+                                    scope.launch{
+                                        try{
+                                            val room = api.createSfuRoom(mapOf("chatId" to chatId, "title" to (detail?.title ?: "Групповой")))
+                                            Toast.makeText(ctx, "SFU комната ${room.id} создана", Toast.LENGTH_SHORT).show()
+                                        } catch(e: Exception){ Toast.makeText(ctx, e.message ?: "Ошибка SFU", Toast.LENGTH_SHORT).show() }
+                                    }
+                                })
                             }
-                        }){ Icon(if(detail?.isEncrypted==true) Icons.Default.Lock else Icons.Default.LockOpen, contentDescription="E2E") }
+                        }
                     }
                 }
             )
