@@ -56,7 +56,7 @@ fun AppNavHost() {
                     session.save(token, userId)
                     socket.connect()
                     try { PushManager.register(api) } catch (_:Exception){}
-                    try { val pub=crypto.publicKey(); api.uploadPublicKey(mapOf("publicKey" to pub)) } catch(_:Exception){}
+                    try { val pub=crypto.publicKey(); api.uploadPublicKey(mapOf("publicKey" to pub)) } catch(e: Exception){}
                     nav.navigate("chats") { popUpTo("auth"){inclusive=true} }
                 }
             })
@@ -80,7 +80,7 @@ fun AppNavHost() {
                         try{
                             val call = api.createCall(mapOf("calleeId" to peerId, "chatId" to chatId, "type" to if(isVideo) "video" else "voice"))
                             nav.navigate("call/${call.id}/1/$isVideo")
-                        } catch(_:Exception){}
+                        } catch(e: Exception){}
                     }
                 })
         }

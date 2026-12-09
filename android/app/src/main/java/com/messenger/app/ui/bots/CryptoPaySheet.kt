@@ -26,7 +26,7 @@ fun CryptoPaySheet(api: ApiService, botId: Int? = null, chatId: Int? = null, onC
     var expanded by remember{ mutableStateOf(false) }
 
     LaunchedEffect(Unit){
-        try{ providers = api.cryptoProviders() } catch(_:Exception){}
+        try{ providers = api.cryptoProviders() } catch(e: Exception){}
         if(providers.isNotEmpty()) provider = providers.first()["code"] as? String ?: provider
     }
 

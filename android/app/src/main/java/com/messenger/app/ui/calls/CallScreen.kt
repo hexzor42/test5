@@ -76,7 +76,7 @@ fun CallScreen(callId:Int, isOutgoing:Boolean, isVideo:Boolean, peerName:String,
                 FilledIconButton(onClick={ micOn=!micOn; webrtc.toggleMute(!micOn) }, modifier=Modifier.size(64.dp), colors=IconButtonDefaults.filledIconButtonColors(containerColor=if(micOn) Color(0xFF2AABEE) else Color.Gray)){
                     Icon(if(micOn) Icons.Default.Mic else Icons.Default.MicOff, null, tint=Color.White)
                 }
-                FilledIconButton(onClick={ scope.launch{ try{ api.hangupCall(callId) } catch(_:Exception){}; webrtc.hangup(); onHangup() } }, modifier=Modifier.size(72.dp), colors=IconButtonDefaults.filledIconButtonColors(containerColor=Color.Red)){
+                FilledIconButton(onClick={ scope.launch{ try{ api.hangupCall(callId) } catch(e: Exception){}; webrtc.hangup(); onHangup() } }, modifier=Modifier.size(72.dp), colors=IconButtonDefaults.filledIconButtonColors(containerColor=Color.Red)){
                     Icon(Icons.Default.CallEnd, null, tint=Color.White)
                 }
                 FilledIconButton(onClick={ camOn=!camOn }, modifier=Modifier.size(64.dp)){

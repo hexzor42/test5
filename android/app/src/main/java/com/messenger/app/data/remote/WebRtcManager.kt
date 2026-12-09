@@ -95,7 +95,7 @@ class WebRtcManager(private val ctx: Context, private val socket: SocketManager)
         pc?.addIceCandidate(IceCandidate(sdpMid, idx, sdp))
     }
     fun toggleMute(mute:Boolean){ isMuted=mute; }
-    fun hangup(){ try{ socket.callHangup(remoteId, callId); pc?.close() } catch(_:Exception){}; pc=null }
+    fun hangup(){ try{ socket.callHangup(remoteId, callId); pc?.close() } catch(e: Exception){}; pc=null }
 
     private open class SdpObserver: org.webrtc.SdpObserver{
         override fun onCreateSuccess(p0: SessionDescription?){}

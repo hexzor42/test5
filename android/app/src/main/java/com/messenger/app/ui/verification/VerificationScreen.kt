@@ -26,14 +26,14 @@ fun VerificationScreen(api: ApiService, onBack: ()->Unit){
     val scope = rememberCoroutineScope()
 
     suspend fun refresh(){
-        try{ me = api.verificationMe() } catch(_:Exception){}
-        try{ myId = api.me().id; isAdmin = api.me().isAdmin } catch(_:Exception){}
+        try{ me = api.verificationMe() } catch(e: Exception){}
+        try{ myId = api.me().id; isAdmin = api.me().isAdmin } catch(e: Exception){}
         if(isAdmin) {
             try{
                 val r = api.verificationRequests()
                 @Suppress("UNCHECKED_CAST")
                 pending = (r["requests"] as? List<Map<String,Any>>) ?: emptyList()
-            } catch(_:Exception){}
+            } catch(e: Exception){}
         }
         loading=false
     }
@@ -87,8 +87,8 @@ fun VerificationScreen(api: ApiService, onBack: ()->Unit){
                                 supportingContent={ Column{ Text("ID:${r["id"]} • user:${r["user_id"]} • ${r["reason"]}"); if(r["docs_url"]!=null) Text("Доки: ${r["docs_url"]}", style=MaterialTheme.typography.bodySmall) } },
                                 trailingContent={
                                     Row{
-                                        IconButton(onClick={ scope.launch{ try{ api.approveVerification((r["id"] as Double).toInt(), mapOf("badge" to "blue")); refresh() } catch(_:Exception){} } }){ Icon(Icons.Default.CheckCircle,null, tint=Color(0xFF2E7D32)) }
-                                        IconButton(onClick={ scope.launch{ try{ api.rejectVerification((r["id"] as Double).toInt()); refresh() } catch(_:Exception){} } }){ Icon(Icons.Default.Cancel,null, tint=MaterialTheme.colorScheme.error) }
+                                        IconButton(onClick={ scope.launch{ try{ api.approveVerification((r["id"] as Double).toInt(), mapOf("badge" to "blue")); refresh() } catch(e: Exception){} } }){ Icon(Icons.Default.CheckCircle,null, tint=Color(0xFF2E7D32)) }
+                                        IconButton(onClick={ scope.launch{ try{ api.rejectVerification((r["id"] as Double).toInt()); refresh() } catch(e: Exception){} } }){ Icon(Icons.Default.Cancel,null, tint=MaterialTheme.colorScheme.error) }
                                     }
                                 }
                             )
@@ -100,9 +100,9 @@ fun VerificationScreen(api: ApiService, onBack: ()->Unit){
                 Row(verticalAlignment=Alignment.CenterVertically, modifier=Modifier.padding(top=12.dp)){
                     OutlinedTextField(value=directId, onValueChange={directId=it}, label={ Text("ID пользователя")}, singleLine=true, modifier=Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
-                    Button(onClick={ scope.launch{ val id=directId.toIntOrNull() ?: return@launch; try{ api.setUserVerify(id, mapOf("verified" to true, "badge" to "blue")); refresh() } catch(_:Exception){} } }){ Text("Выдать ✓") }
+                    Button(onClick={ scope.launch{ val id=directId.toIntOrNull() ?: return@launch; try{ api.setUserVerify(id, mapOf("verified" to true, "badge" to "blue")); refresh() } catch(e: Exception){} } }){ Text("Выдать ✓") }
                     Spacer(Modifier.width(4.dp))
-                    OutlinedButton(onClick={ scope.launch{ val id=directId.toIntOrNull() ?: return@launch; try{ api.setUserVerify(id, mapOf("verified" to false)); refresh() } catch(_:Exception){} } }){ Text("Снять") }
+                    OutlinedButton(onClick={ scope.launch{ val id=directId.toIntOrNull() ?: return@launch; try{ api.setUserVerify(id, mapOf("verified" to false)); refresh() } catch(e: Exception){} } }){ Text("Снять") }
                 }
             }
         }

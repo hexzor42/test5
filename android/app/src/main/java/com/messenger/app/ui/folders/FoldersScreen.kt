@@ -21,7 +21,7 @@ fun FoldersScreen(api: ApiService, onBack:()->Unit){
     var title by remember{ mutableStateOf("") }
     var icon by remember{ mutableStateOf("📁") }
     val scope = rememberCoroutineScope()
-    suspend fun load(){ try{ folders = api.folders() } catch(_:Exception){} }
+    suspend fun load(){ try{ folders = api.folders() } catch(e: Exception){} }
     LaunchedEffect(Unit){ load() }
     Scaffold(topBar={ TopAppBar(title={ Text("Папки чатов") }, navigationIcon={ IconButton(onClick=onBack){ Icon(Icons.Default.ArrowBack,null)} }) }){
         pad ->
@@ -31,7 +31,7 @@ fun FoldersScreen(api: ApiService, onBack:()->Unit){
             OutlinedTextField(value=title, onValueChange={title=it}, label={ Text("Название папки") }, modifier=Modifier.fillMaxWidth())
             OutlinedTextField(value=icon, onValueChange={icon=it}, label={ Text("Иконка эмодзи") }, modifier=Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
-            Button(onClick={ scope.launch{ try{ api.createFolder(mapOf("title" to title, "icon" to icon)); title=""; load() } catch(_:Exception){} } }, enabled=title.isNotBlank()){ Text("Создать папку") }
+            Button(onClick={ scope.launch{ try{ api.createFolder(mapOf("title" to title, "icon" to icon)); title=""; load() } catch(e: Exception){} } }, enabled=title.isNotBlank()){ Text("Создать папку") }
             Spacer(Modifier.height(16.dp)); Divider(); Spacer(Modifier.height(12.dp))
             LazyColumn{
                 items(folders, key={it.id}){ f ->
@@ -40,7 +40,7 @@ fun FoldersScreen(api: ApiService, onBack:()->Unit){
                         supportingContent={ Text("${f.chatIds.size} чатов • ID: ${f.chatIds.joinToString()}") },
                         trailingContent={
                             Row{
-                                IconButton(onClick={ scope.launch{ try{ api.deleteFolder(f.id); load()} catch(_:Exception){} } }){ Icon(Icons.Default.Delete, null) }
+                                IconButton(onClick={ scope.launch{ try{ api.deleteFolder(f.id); load()} catch(e: Exception){} } }){ Icon(Icons.Default.Delete, null) }
                             }
                         },
                         modifier=Modifier.clickable{}

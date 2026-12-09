@@ -47,7 +47,7 @@ fun SfuCallScreen(roomId:Int, chatId:Int, api:ApiService, socket:SocketManager, 
             val r = api.sfuRoom(roomId)
             title = r.title ?: "Групповой звонок"
             participants = r.participants ?: emptyList()
-        } catch(_:Exception){}
+        } catch(e: Exception){}
     }
     LaunchedEffect(roomId){
         if(!micPerm.status.isGranted) micPerm.launchPermissionRequest()
@@ -59,7 +59,7 @@ fun SfuCallScreen(roomId:Int, chatId:Int, api:ApiService, socket:SocketManager, 
     }
     DisposableEffect(roomId){
         onDispose{
-            scope.launch{ try{ api.leaveSfu(roomId); socket.sfuLeave(roomId) } catch(_:Exception){} }
+            scope.launch{ try{ api.leaveSfu(roomId); socket.sfuLeave(roomId) } catch(e: Exception){} }
         }
     }
 
@@ -72,7 +72,7 @@ fun SfuCallScreen(roomId:Int, chatId:Int, api:ApiService, socket:SocketManager, 
                         Text(title, color=Color.White, style=MaterialTheme.typography.titleMedium)
                         Text("${participants.size} участников • SFU", color=Color.White.copy(0.7f), style=MaterialTheme.typography.labelSmall)
                     }
-                    IconButton(onClick={ scope.launch{ try{ api.endSfu(roomId) } catch(_:Exception){}; onLeave() }}){ Icon(Icons.Default.Close, null, tint=Color.White) }
+                    IconButton(onClick={ scope.launch{ try{ api.endSfu(roomId) } catch(e: Exception){}; onLeave() }}){ Icon(Icons.Default.Close, null, tint=Color.White) }
                 }
             }
             // grid участников
@@ -109,7 +109,7 @@ fun SfuCallScreen(roomId:Int, chatId:Int, api:ApiService, socket:SocketManager, 
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement=Arrangement.SpaceEvenly, verticalAlignment=Alignment.CenterVertically){
                     FilledIconButton(onClick={
                         isMuted=!isMuted
-                        scope.launch{ try{ api.sfuMedia(roomId, mapOf("isMuted" to isMuted, "isVideoOn" to isVideoOn, "isScreenShare" to isScreenShare)); socket.sfuLeave(roomId) } catch(_:Exception){} }
+                        scope.launch{ try{ api.sfuMedia(roomId, mapOf("isMuted" to isMuted, "isVideoOn" to isVideoOn, "isScreenShare" to isScreenShare)); socket.sfuLeave(roomId) } catch(e: Exception){} }
                     }, colors=IconButtonDefaults.filledIconButtonColors(containerColor=if(isMuted) Color.Red else Color(0xFF2AABEE)), modifier=Modifier.size(56.dp)){
                         Icon(if(isMuted) Icons.Default.MicOff else Icons.Default.Mic, null, tint=Color.White)
                     }
@@ -128,13 +128,13 @@ fun SfuCallScreen(roomId:Int, chatId:Int, api:ApiService, socket:SocketManager, 
                         scope.launch{
                             try{
                                 if(!isRecording){ api.sfuRecordStart(roomId); isRecording=true } else { api.sfuRecordStop(roomId); isRecording=false }
-                                try{ recordings = api.sfuRecordings(roomId) } catch(_:Exception){}
-                            } catch(_:Exception){}
+                                try{ recordings = api.sfuRecordings(roomId) } catch(e: Exception){}
+                            } catch(e: Exception){}
                         }
                     }, colors=IconButtonDefaults.filledIconButtonColors(containerColor=if(isRecording) Color.Red else Color(0xFF2AABEE)), modifier=Modifier.size(56.dp)){
                         Icon(if(isRecording) Icons.Default.Stop else Icons.Default.FiberManualRecord, null, tint=Color.White)
                     }
-                    FilledIconButton(onClick={ scope.launch{ try{ api.leaveSfu(roomId); socket.sfuLeave(roomId) } catch(_:Exception){}; onLeave() } }, colors=IconButtonDefaults.filledIconButtonColors(containerColor=Color.Red), modifier=Modifier.size(64.dp)){
+                    FilledIconButton(onClick={ scope.launch{ try{ api.leaveSfu(roomId); socket.sfuLeave(roomId) } catch(e: Exception){}; onLeave() } }, colors=IconButtonDefaults.filledIconButtonColors(containerColor=Color.Red), modifier=Modifier.size(64.dp)){
                         Icon(Icons.Default.CallEnd, null, tint=Color.White)
                     }
                 }

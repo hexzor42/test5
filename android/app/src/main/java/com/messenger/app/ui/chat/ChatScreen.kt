@@ -85,7 +85,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
             // E2E: расшифровать если чат зашифрован
             if (detail?.isEncrypted == true) {
                 val key = crypto.getChatKey(chatId)
-                if (key != null) messages = messages.map { m -> if (m.isEncrypted && m.text != null) try { m.copy(text = crypto.aesDecrypt(m.text, key)) } catch(_:Exception){m} else m }
+                if (key != null) messages = messages.map { m -> if (m.isEncrypted && m.text != null) try { m.copy(text = crypto.aesDecrypt(m.text, key)) } catch(e: Exception) {m} else m }
             }
             if (first.isNotEmpty()) api.markRead(chatId, mapOf("lastId" to first.last().id))
             hasMore = first.size >= 40
@@ -98,17 +98,17 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
             var m = raw
             if (detail?.isEncrypted == true && m.isEncrypted && m.text != null) {
                 val key = crypto.getChatKey(chatId)
-                if (key != null) try { m = m.copy(text = crypto.aesDecrypt(m.text, key)) } catch(_:Exception){}
+                if (key != null) try { m = m.copy(text = crypto.aesDecrypt(m.text, key)) } catch(e: Exception) {}
             }
-            messages = messages + m; try { api.markRead(chatId, mapOf("lastId" to m.id)) } catch(_:Exception){}
+            messages = messages + m; try { api.markRead(chatId, mapOf("lastId" to m.id)) } catch(e: Exception) {}
         }}
-        launch { socket.updated.collect { u -> var m=u; if (detail?.isEncrypted==true && m.isEncrypted && m.text!=null) { val k=crypto.getChatKey(chatId); if(k!=null) try{m=m.copy(text=crypto.aesDecrypt(m.text,k))}catch(_:Exception){} }; messages = messages.map{ n -> if(n.id==m.id) m else n } } }
+        launch { socket.updated.collect { u -> var m=u; if (detail?.isEncrypted==true && m.isEncrypted && m.text!=null) { val k=crypto.getChatKey(chatId); if(k!=null) try{m=m.copy(text=crypto.aesDecrypt(m.text,k))}catch(e: Exception) {} }; messages = messages.map{ n -> if(n.id==m.id) m else n } } }
         launch { socket.deleted.collect { e -> if (e.chatId==chatId) messages = messages.map{ if(it.id==e.id) it.copy(deleted=true, text=null, fileUrl=null) else it } } }
         launch { socket.pinned.collect { e -> if(e.chatId==chatId) { detail = detail?.copy(pinnedMessageIds = if(e.pinned) detail!!.pinnedMessageIds + e.messageId else detail!!.pinnedMessageIds - e.messageId); messages = messages.map{ if(it.id==e.messageId) it.copy(isPinned=e.pinned) else it } } } }
         launch { socket.poll.collect { e -> messages = messages.map{ if(it.id==e.messageId) it.copy(poll=e.votes) else it } } }
-        launch { socket.reaction.collect { upd -> var m=upd; if(detail?.isEncrypted==true && m.isEncrypted && m.text!=null){ val k=crypto.getChatKey(chatId); if(k!=null) try{m=m.copy(text=crypto.aesDecrypt(m.text,k))}catch(_:Exception){}}; messages = messages.map{ if(it.id==m.id) m else it } } }
+        launch { socket.reaction.collect { upd -> var m=upd; if(detail?.isEncrypted==true && m.isEncrypted && m.text!=null){ val k=crypto.getChatKey(chatId); if(k!=null) try{m=m.copy(text=crypto.aesDecrypt(m.text,k))}catch(e: Exception) {}}; messages = messages.map{ if(it.id==m.id) m else it } } }
         launch { socket.typing.collect { e -> if(e.chatId==chatId){ typingUser = if(e.isTyping) e.userId else null; if(e.isTyping){ delay(3000); typingUser=null } } } }
-        launch { socket.chatUpdated.collect { if(it==chatId) detail = try{ api.chatDetail(chatId) } catch(_:Exception){ detail } } }
+        launch { socket.chatUpdated.collect { if(it==chatId) detail = try{ api.chatDetail(chatId) } catch(e: Exception) { detail } } }
     }
     LaunchedEffect(messages.size) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size-1) }
     LaunchedEffect(isRecording) { recordSec=0; while(isRecording){ delay(1000); recordSec++ } }
@@ -123,12 +123,12 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                 if (older.isNotEmpty()) {
                     val dec = if (detail?.isEncrypted==true) {
                         val k=crypto.getChatKey(chatId)
-                        older.map{ m -> if(m.isEncrypted && m.text!=null && k!=null) try{ m.copy(text=crypto.aesDecrypt(m.text,k)) } catch(_:Exception){m} else m }
+                        older.map{ m -> if(m.isEncrypted && m.text!=null && k!=null) try{ m.copy(text=crypto.aesDecrypt(m.text,k)) } catch(e: Exception) {m} else m }
                     } else older
                     messages = dec + messages
                     hasMore = older.size >= 30
                 } else hasMore=false
-            } catch(_:Exception){} finally{ loadingMore=false }
+            } catch(e: Exception) {} finally{ loadingMore=false }
         }
     }
 
@@ -143,10 +143,10 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                 val url = res["url"]!!
                 val type = when { mime.startsWith("image") -> "image"; mime.startsWith("video")->"video"; mime.startsWith("audio")->"voice"; else->"file" }
                 socket.sendMessage(chatId, text=null, type=type, fileUrl=url)
-            } catch(_:Exception){}
+            } catch(e: Exception) {}
         }
     }
-    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { g -> if(g){ try{ recorder.start(); isRecording=true } catch(_:Exception){} } }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { g -> if(g){ try{ recorder.start(); isRecording=true } catch(e: Exception) {} } }
     fun startRecord(){ permLauncher.launch(Manifest.permission.RECORD_AUDIO) }
     fun stopRecord(cancel:Boolean){
         if(!isRecording) return; isRecording=false
@@ -156,18 +156,18 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                 val part = MultipartBody.Part.createFormData("file", file.name, file.readBytes().toRequestBody("audio/mp4".toMediaTypeOrNull()))
                 val res = api.upload(part)
                 socket.sendMessage(chatId, text=null, type="voice", fileUrl=res["url"]!!, duration=dur)
-            } catch(_:Exception){}
+            } catch(e: Exception) {}
         }
     }
     var meId by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(Unit){ try{ meId = api.me().id } catch(_:Exception){} }
+    LaunchedEffect(Unit){ try{ meId = api.me().id } catch(e: Exception) {} }
     var isTypingSent by remember { mutableStateOf(false) }
     LaunchedEffect(input){ if(input.isNotEmpty()&&!isTypingSent){ socket.sendTyping(chatId,true); isTypingSent=true }; if(input.isEmpty()&&isTypingSent){ socket.sendTyping(chatId,false); isTypingSent=false } }
 
     // поиск
     LaunchedEffect(searchQuery){
         if(searchQuery.length>=2){
-            try{ searchResults = api.searchMessages(chatId, searchQuery) } catch(_:Exception){}
+            try{ searchResults = api.searchMessages(chatId, searchQuery) } catch(e: Exception) {}
         } else searchResults = emptyList()
     }
 
@@ -210,7 +210,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                                 val room = api.createSfuRoom(mapOf("chatId" to chatId, "title" to (detail?.title ?: "Групповой")))
                                 // навигация через колбэк нельзя напрямую — используем socket + nav
                                 Toast.makeText(ctx, "SFU комната ${room.id} создана", Toast.LENGTH_SHORT).show()
-                            } catch(e:Exception){ Toast.makeText(ctx, e.message ?: "Ошибка SFU", Toast.LENGTH_SHORT).show() }
+                            } catch(e: Exception){ Toast.makeText(ctx, e.message ?: "Ошибка SFU", Toast.LENGTH_SHORT).show() }
                         }
                     }){ Icon(Icons.Default.Group, contentDescription="SFU групповой") }
                     IconButton(onClick={
@@ -229,7 +229,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                                 if (forwardTarget.isNotBlank()) {
                                     scope.launch{
                                         for(id in selectedForForward){
-                                            try{ api.forwardMessage(id, mapOf("targetChatId" to forwardTarget.toInt())) } catch(_:Exception){}
+                                            try{ api.forwardMessage(id, mapOf("targetChatId" to forwardTarget.toInt())) } catch(e: Exception) {}
                                         }
                                         forwardMode=false; selectedForForward=emptySet(); Toast.makeText(ctx,"Переслано",Toast.LENGTH_SHORT).show()
                                     }
@@ -260,7 +260,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                                     api.setEncrypted(chatId, mapOf("enabled" to enabled))
                                     detail = api.chatDetail(chatId)
                                     Toast.makeText(ctx, if(enabled) "🔒 E2E включено" else "🔓 E2E выключено", Toast.LENGTH_SHORT).show()
-                                } catch(_:Exception){}
+                                } catch(e: Exception) {}
                             }
                         }){ Icon(if(detail?.isEncrypted==true) Icons.Default.Lock else Icons.Default.LockOpen, contentDescription="E2E") }
                     }
@@ -335,14 +335,14 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                                                 val enc = if(key!=null) crypto.aesEncrypt(txt,key) else txt
                                                 api.editMessage(editing!!.id, mapOf("text" to enc))
                                             } else api.editMessage(editing!!.id, mapOf("text" to txt))
-                                        } catch(_:Exception){}
+                                        } catch(e: Exception) {}
                                         editing=null
                                     } else {
                                         var toSend = txt
                                         var encFlag=false
                                         if(detail?.isEncrypted==true){
                                             val key=crypto.getChatKey(chatId) ?: crypto.generateAesKey().also{ scope.launch{ crypto.saveChatKey(chatId,it) } }
-                                            try{ toSend=crypto.aesEncrypt(txt,key); encFlag=true } catch(_:Exception){}
+                                            try{ toSend=crypto.aesEncrypt(txt,key); encFlag=true } catch(e: Exception) {}
                                         }
                                         socket.sendMessage(chatId, text=toSend, isEncrypted=encFlag, replyTo=replyTo?.id)
                                         // fallback REST если сокет не дошел (опционально)
@@ -362,7 +362,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                             Spacer(Modifier.width(8.dp))
                             Button(onClick={
                                 scope.launch{
-                                    for(id in selectedForForward) try{ api.forwardMessage(id, mapOf("targetChatId" to forwardTarget.toInt())) } catch(_:Exception){}
+                                    for(id in selectedForForward) try{ api.forwardMessage(id, mapOf("targetChatId" to forwardTarget.toInt())) } catch(e: Exception) {}
                                     forwardMode=false; selectedForForward=emptySet(); forwardTarget=""
                                     Toast.makeText(ctx,"Переслано в #$forwardTarget",Toast.LENGTH_SHORT).show()
                                 }
@@ -398,13 +398,13 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                         },
                         onReply={ replyTo=msg },
                         onEdit={ if(isMe && !msg.deleted){ editing=msg; input=msg.text ?: "" } },
-                        onDelete={ if(isMe) scope.launch{ try{ api.deleteMessage(msg.id) } catch(_: Exception) {.deleteMessage(msg.id) } } },
+                        onDelete={ if(isMe) scope.launch{ try{ api.deleteMessage(msg.id) } catch(e: Exception) { socket.deleteMessage(msg.id) } } },
                         onForward={ scope.launch{ showForwardSheet=msg } },
                         onToggleForward={ selectedForForward = if(msg.id in selectedForForward) selectedForForward - msg.id else selectedForForward + msg.id },
-                        onPin={ scope.launch{ try{ api.pinMessage(msg.id) } catch(_: Exception) {.pinMessage(msg.id) } } },
+                        onPin={ scope.launch{ try{ api.pinMessage(msg.id) } catch(e: Exception) { socket.pinMessage(msg.id) } } },
                         onCopy={ clipboard.setText(AnnotatedString(msg.text ?: "")); Toast.makeText(ctx,"Скопировано",Toast.LENGTH_SHORT).show() },
                         onReact={ emoji -> socket.sendReaction(msg.id, emoji) },
-                        onVote={ optId -> scope.launch{ try{ val votes=api.votePoll(msg.id, mapOf("optionId" to optId)); messages=messages.map{ if(it.id==msg.id) it.copy(poll=votes) else it } } catch(_:Exception){} } },
+                        onVote={ optId -> scope.launch{ try{ val votes=api.votePoll(msg.id, mapOf("optionId" to optId)); messages=messages.map{ if(it.id==msg.id) it.copy(poll=votes) else it } } catch(e: Exception) {} } },
                         onEnterForwardMode={ forwardMode=true; selectedForForward=setOf(msg.id) },
                         onReport={ reportMsg = msg }
                     )
@@ -437,7 +437,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                     val opts = listOf(o1,o2,o3,o4).filter{ it.isNotBlank() }
                     if(q.isBlank() || opts.size<2) return@TextButton
                     scope.launch{
-                        try{ api.sendMessage(chatId, mapOf("type" to "poll", "text" to q.trim(), "pollOptions" to opts)) } catch(_:Exception){}
+                        try{ api.sendMessage(chatId, mapOf("type" to "poll", "text" to q.trim(), "pollOptions" to opts)) } catch(e: Exception) {}
                         showPollDialog=false
                     }
                 }){ Text("Создать") }
@@ -456,7 +456,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                 TextButton(onClick={
                     val tid = targetId.toIntOrNull() ?: return@TextButton
                     scope.launch{
-                        try{ api.forwardMessage(showForwardSheet!!.id, mapOf("targetChatId" to tid)); Toast.makeText(ctx,"Переслано ✓",Toast.LENGTH_SHORT).show() } catch(e:Exception){ Toast.makeText(ctx, e.message ?: "Ошибка", Toast.LENGTH_SHORT).show() }
+                        try{ api.forwardMessage(showForwardSheet!!.id, mapOf("targetChatId" to tid)); Toast.makeText(ctx,"Переслано ✓",Toast.LENGTH_SHORT).show() } catch(e: Exception){ Toast.makeText(ctx, e.message ?: "Ошибка", Toast.LENGTH_SHORT).show() }
                         showForwardSheet=null
                     }
                 }){ Text("Переслать") }
@@ -471,7 +471,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
             onDismiss={ reportMsg=null },
             onSend={ reason, desc ->
                 scope.launch{
-                    try{ api.createReport(mapOf("targetType" to "message", "targetMessageId" to reportMsg!!.id, "reason" to reason, "description" to desc)); Toast.makeText(ctx,"Жалоба отправлена ✓",Toast.LENGTH_SHORT).show() } catch(e:Exception){ Toast.makeText(ctx,"Ошибка: ${e.message}",Toast.LENGTH_SHORT).show() }
+                    try{ api.createReport(mapOf("targetType" to "message", "targetMessageId" to reportMsg!!.id, "reason" to reason, "description" to desc)); Toast.makeText(ctx,"Жалоба отправлена ✓",Toast.LENGTH_SHORT).show() } catch(e: Exception){ Toast.makeText(ctx,"Ошибка: ${e.message}",Toast.LENGTH_SHORT).show() }
                     reportMsg=null
                 }
             }
@@ -484,7 +484,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
             onDismiss={ reportUserId=null },
             onSend={ reason, desc ->
                 scope.launch{
-                    try{ api.createReport(mapOf("targetType" to "user", "targetUserId" to reportUserId!!, "reason" to reason, "description" to desc)); Toast.makeText(ctx,"Жалоба отправлена ✓",Toast.LENGTH_SHORT).show() } catch(e:Exception){ Toast.makeText(ctx,"Ошибка: ${e.message}",Toast.LENGTH_SHORT).show() }
+                    try{ api.createReport(mapOf("targetType" to "user", "targetUserId" to reportUserId!!, "reason" to reason, "description" to desc)); Toast.makeText(ctx,"Жалоба отправлена ✓",Toast.LENGTH_SHORT).show() } catch(e: Exception){ Toast.makeText(ctx,"Ошибка: ${e.message}",Toast.LENGTH_SHORT).show() }
                     reportUserId=null
                 }
             }
@@ -587,7 +587,7 @@ private fun MessageBubble(
                                         // callback query
                                         kotlinx.coroutines.GlobalScope.let{ scope ->
                                             scope.launch{
-                                                try{ api.callbackQuery(msg.id, mapOf("data" to (btn.callback_data ?: btn.text))) } catch(_:Exception){}
+                                                try{ api.callbackQuery(msg.id, mapOf("data" to (btn.callback_data ?: btn.text))) } catch(e: Exception) {}
                                             }
                                         }
                                     }, modifier=Modifier.weight(1f), shape=RoundedCornerShape(8.dp), contentPadding=PaddingValues(4.dp)){

@@ -28,7 +28,7 @@ fun BotsScreen(api: ApiService, onBack:()->Unit){
     var demoChatId by remember{ mutableStateOf("") }
     val ctx = LocalContext.current
     val scope=rememberCoroutineScope()
-    suspend fun load(){ try{ bots=api.bots() } catch(_:Exception){} }
+    suspend fun load(){ try{ bots=api.bots() } catch(e: Exception){} }
     LaunchedEffect(Unit){ load() }
     Scaffold(topBar={ TopAppBar(title={ Text("Боты") }, navigationIcon={ IconButton(onClick=onBack){ Icon(Icons.Default.ArrowBack,null)} }) }){
         pad->

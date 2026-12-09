@@ -58,7 +58,7 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:33.1.0"))
     implementation("com.google.firebase:firebase-messaging")
     implementation("com.google.firebase:firebase-analytics")
-    // WebRTC for voice/video calls
+    // WebRTC for voice/video calls — maintained fork (org.webrtc:google-webrtc 1.0.32006 no longer on Maven Central since JCenter shutdown)
     implementation("io.getstream:stream-webrtc-android:1.3.10")
     // Accompanist permissions for camera/mic
     implementation("com.google.accompanist:accompanist-permissions:0.32.0")

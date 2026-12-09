@@ -38,10 +38,10 @@ fun ChatsScreen(api: ApiService, socket: SocketManager, session: SessionManager,
     var filter by remember { mutableStateOf("all") } // all | direct | group | channel | unread
     val scope = rememberCoroutineScope()
 
-    suspend fun refresh() { try{ chats = api.chats() } catch(_:Exception){} finally{ loading=false } }
+    suspend fun refresh() { try{ chats = api.chats() } catch(e: Exception){} finally{ loading=false } }
     LaunchedEffect(Unit){ refresh() }
     LaunchedEffect(Unit){ socket.chatUpdated.collect{ refresh() } }
-    LaunchedEffect(query){ if(query.length>=2) try{ searchResults = api.searchUsers(query) } catch(_:Exception){} else searchResults=emptyList() }
+    LaunchedEffect(query){ if(query.length>=2) try{ searchResults = api.searchUsers(query) } catch(e: Exception){} else searchResults=emptyList() }
 
     val filtered = when(filter){
         "unread" -> chats.filter{ it.unread>0 }
@@ -92,7 +92,7 @@ fun ChatsScreen(api: ApiService, socket: SocketManager, session: SessionManager,
                                 trailingContent={
                                     TextButton(onClick={
                                         scope.launch{
-                                            try{ val r=api.createDirect(mapOf("userId" to u.id)); onOpenChat(r["id"]!!); query=""; searchResults=emptyList(); refresh() } catch(_:Exception){}
+                                            try{ val r=api.createDirect(mapOf("userId" to u.id)); onOpenChat(r["id"]!!); query=""; searchResults=emptyList(); refresh() } catch(e: Exception){}
                                         }
                                     }){ Text("Чат") }
                                 }
@@ -122,7 +122,7 @@ fun ChatsScreen(api: ApiService, socket: SocketManager, session: SessionManager,
                 OutlinedTextField(value=sfuChatId, onValueChange={sfuChatId=it}, label={Text("ID чата (группа)")}, placeholder={Text("напр. 1")})
                 Text("Создаст SFU-комнату, все участники войдут. SFU форвардит потоки.", style=MaterialTheme.typography.bodySmall)
             }},
-            confirmButton={ TextButton(onClick={ val cid=sfuChatId.toIntOrNull() ?: return@TextButton; scope.launch{ try{ val r=api.createSfuRoom(mapOf("chatId" to cid, "title" to "Групповой")); showSfuCreate=false; } catch(_:Exception){} } }){ Text("Создать") } },
+            confirmButton={ TextButton(onClick={ val cid=sfuChatId.toIntOrNull() ?: return@TextButton; scope.launch{ try{ val r=api.createSfuRoom(mapOf("chatId" to cid, "title" to "Групповой")); showSfuCreate=false; } catch(e: Exception){} } }){ Text("Создать") } },
             dismissButton={ TextButton(onClick={ showSfuCreate=false }){ Text("Отмена") } })
     }
     if(showNewGroup){
@@ -146,7 +146,7 @@ fun ChatsScreen(api: ApiService, socket: SocketManager, session: SessionManager,
                             val r = if(type=="group") api.createGroup(mapOf("title" to groupTitle.trim(), "memberIds" to emptyList<Int>()))
                                     else api.createChannel(mapOf("title" to groupTitle.trim(), "memberIds" to emptyList<Int>()))
                             showNewGroup=false; groupTitle=""; refresh(); onOpenChat(r["id"]!!)
-                        } catch(_:Exception){}
+                        } catch(e: Exception){}
                     }
                 }){ Text("Создать") }
             },

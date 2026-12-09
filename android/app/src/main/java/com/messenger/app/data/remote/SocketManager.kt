@@ -58,35 +58,35 @@ class SocketManager(private val session: SessionManager) {
         socket = IO.socket(BuildConfig.API_BASE_URL.trimEnd('/'), opts).apply {
             on(Socket.EVENT_CONNECT) { Log.d("Socket", "connected") }
             on("message:new") { a -> try { _newMessage.tryEmit(gson.fromJson(a[0].toString(), MessageDto::class.java)) } catch(e:Exception){Log.e("Socket","new",e)} }
-            on("message:updated") { a -> try { _updated.tryEmit(gson.fromJson(a[0].toString(), MessageDto::class.java)) } catch(_:Exception){} }
-            on("message:deleted") { a -> try { val o=org.json.JSONObject(a[0].toString()); _deleted.tryEmit(DeletedEvent(o.getInt("id"), o.getInt("chatId"))) } catch(_:Exception){} }
-            on("message:pinned") { a -> try { val o=org.json.JSONObject(a[0].toString()); _pinned.tryEmit(PinnedEvent(o.getInt("messageId"), o.getInt("chatId"), o.getBoolean("pinned"))) } catch(_:Exception){} }
-            on("poll:updated") { a -> try { val o=org.json.JSONObject(a[0].toString()); val arr=o.getJSONArray("votes"); val list=mutableListOf<com.messenger.app.data.remote.dto.PollOptionDto>(); for(i in 0 until arr.length()){ val x=arr.getJSONObject(i); list.add(com.messenger.app.data.remote.dto.PollOptionDto(x.getInt("optionId"), x.getString("text"), x.getInt("votes"), x.optString("voters"))) }; _poll.tryEmit(PollEvent(o.getInt("messageId"), list)) } catch(_:Exception){} }
-            on("reaction:update") { a -> try { _reaction.tryEmit(gson.fromJson(a[0].toString(), MessageDto::class.java)) } catch(_:Exception){} }
-            on("typing") { a -> try { val o=org.json.JSONObject(a[0].toString()); _typing.tryEmit(TypingEvent(o.getInt("chatId"), o.getInt("userId"), o.getBoolean("isTyping"))) } catch(_:Exception){} }
-            on("chat:updated") { a -> try { _chatUpdated.tryEmit(org.json.JSONObject(a[0].toString()).getInt("chatId")) } catch(_:Exception){} }
-            on("chat:encrypted") { a -> try { _chatUpdated.tryEmit(org.json.JSONObject(a[0].toString()).getInt("chatId")) } catch(_:Exception){} }
+            on("message:updated") { a -> try { _updated.tryEmit(gson.fromJson(a[0].toString(), MessageDto::class.java)) } catch(e: Exception){} }
+            on("message:deleted") { a -> try { val o=org.json.JSONObject(a[0].toString()); _deleted.tryEmit(DeletedEvent(o.getInt("id"), o.getInt("chatId"))) } catch(e: Exception){} }
+            on("message:pinned") { a -> try { val o=org.json.JSONObject(a[0].toString()); _pinned.tryEmit(PinnedEvent(o.getInt("messageId"), o.getInt("chatId"), o.getBoolean("pinned"))) } catch(e: Exception){} }
+            on("poll:updated") { a -> try { val o=org.json.JSONObject(a[0].toString()); val arr=o.getJSONArray("votes"); val list=mutableListOf<com.messenger.app.data.remote.dto.PollOptionDto>(); for(i in 0 until arr.length()){ val x=arr.getJSONObject(i); list.add(com.messenger.app.data.remote.dto.PollOptionDto(x.getInt("optionId"), x.getString("text"), x.getInt("votes"), x.optString("voters"))) }; _poll.tryEmit(PollEvent(o.getInt("messageId"), list)) } catch(e: Exception){} }
+            on("reaction:update") { a -> try { _reaction.tryEmit(gson.fromJson(a[0].toString(), MessageDto::class.java)) } catch(e: Exception){} }
+            on("typing") { a -> try { val o=org.json.JSONObject(a[0].toString()); _typing.tryEmit(TypingEvent(o.getInt("chatId"), o.getInt("userId"), o.getBoolean("isTyping"))) } catch(e: Exception){} }
+            on("chat:updated") { a -> try { _chatUpdated.tryEmit(org.json.JSONObject(a[0].toString()).getInt("chatId")) } catch(e: Exception){} }
+            on("chat:encrypted") { a -> try { _chatUpdated.tryEmit(org.json.JSONObject(a[0].toString()).getInt("chatId")) } catch(e: Exception){} }
             on("story:new") { _storyNew.tryEmit(Unit) }
-            on("story:reply") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _storyReply.tryEmit(StoryReplyEvent(o.getInt("storyId"), mapOf("text" to o.getJSONObject("reply").optString("text")))) } catch(_:Exception){} }
-            on("story:reply:new") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _storyReply.tryEmit(StoryReplyEvent(o.getInt("storyId"), mapOf())) } catch(_:Exception){} }
-            on("story:reaction") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _storyReaction.tryEmit(StoryReactionEvent(o.getInt("storyId"), o.getString("emoji"), o.getInt("userId"))) } catch(_:Exception){} }
-            on("bot:callback") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _botCallback.tryEmit(BotCallbackEvent(o.getInt("botId"), o.getInt("messageId"), o.getInt("userId"), o.getString("data"))) } catch(_:Exception){} }
-            on("bot:answer_callback") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _botCallback.tryEmit(BotCallbackEvent(o.getInt("botId"), -1, -1, o.optString("text"))) } catch(_:Exception){} }
+            on("story:reply") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _storyReply.tryEmit(StoryReplyEvent(o.getInt("storyId"), mapOf("text" to o.getJSONObject("reply").optString("text")))) } catch(e: Exception){} }
+            on("story:reply:new") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _storyReply.tryEmit(StoryReplyEvent(o.getInt("storyId"), mapOf())) } catch(e: Exception){} }
+            on("story:reaction") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _storyReaction.tryEmit(StoryReactionEvent(o.getInt("storyId"), o.getString("emoji"), o.getInt("userId"))) } catch(e: Exception){} }
+            on("bot:callback") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _botCallback.tryEmit(BotCallbackEvent(o.getInt("botId"), o.getInt("messageId"), o.getInt("userId"), o.getString("data"))) } catch(e: Exception){} }
+            on("bot:answer_callback") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _botCallback.tryEmit(BotCallbackEvent(o.getInt("botId"), -1, -1, o.optString("text"))) } catch(e: Exception){} }
             on("sfu:room_created") { _sfuRoom.tryEmit(SfuRoomEvent(org.json.JSONObject(a[0].toString()).getInt("id"))) }
             on("sfu:room_ended") { _sfuRoom.tryEmit(SfuRoomEvent(org.json.JSONObject(a[0].toString()).getInt("roomId"))) }
-            on("sfu:participant_joined") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _sfuRoom.tryEmit(SfuRoomEvent(o.getInt("roomId"))) } catch(_:Exception){} }
+            on("sfu:participant_joined") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _sfuRoom.tryEmit(SfuRoomEvent(o.getInt("roomId"))) } catch(e: Exception){} }
             on("sfu:participant_left") { _sfuRoom.tryEmit(SfuRoomEvent(org.json.JSONObject(a[0].toString()).getInt("roomId"))) }
-            on("sfu:offer") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _sfuOffer.tryEmit(SfuEvent(o.getInt("roomId"), o.getInt("fromId"), o.getString("offer"))) } catch(_:Exception){} }
-            on("sfu:answer") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _sfuAnswer.tryEmit(SfuEvent(o.getInt("roomId"), o.getInt("fromId"), o.getString("answer"))) } catch(_:Exception){} }
-            on("sfu:ice") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _sfuIce.tryEmit(SfuIceEvent(o.getInt("roomId"), o.getInt("fromId"), o.getString("candidate"))) } catch(_:Exception){} }
-            on("call:offer") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _callOffer.tryEmit(CallOffer(o.getInt("callerId"), o.getString("offer"), o.getInt("callId"))) } catch(_:Exception){} }
-            on("call:answer") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _callAnswer.tryEmit(CallAnswer(o.getInt("calleeId"), o.getString("answer"), o.getInt("callId"))) } catch(_:Exception){} }
-            on("call:ice") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _callIce.tryEmit(CallIce(o.getInt("fromId"), o.getString("candidate"), o.optString("sdpMid"), o.getInt("sdpMLineIndex"), o.getInt("callId"))) } catch(_:Exception){} }
-            on("call:hangup") { a -> try{ val id=org.json.JSONObject(a[0].toString()).getInt("callId"); _callEnded.tryEmit(com.messenger.app.data.remote.dto.CallDto(id,null,0,0,"voice","ended",0,null,null)) } catch(_:Exception){} }
-            on("call:incoming") { a -> try{ _callIncoming.tryEmit(gson.fromJson(a[0].toString(), com.messenger.app.data.remote.dto.CallDto::class.java)) } catch(_:Exception){} }
-            on("call:accepted") { a -> try{ _callAccepted.tryEmit(gson.fromJson(a[0].toString(), com.messenger.app.data.remote.dto.CallDto::class.java)) } catch(_:Exception){} }
-            on("call:ended") { a -> try{ _callEnded.tryEmit(gson.fromJson(a[0].toString(), com.messenger.app.data.remote.dto.CallDto::class.java)) } catch(_:Exception){} }
-            on("call:rejected") { a -> try{ _callEnded.tryEmit(gson.fromJson(a[0].toString(), com.messenger.app.data.remote.dto.CallDto::class.java)) } catch(_:Exception){} }
+            on("sfu:offer") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _sfuOffer.tryEmit(SfuEvent(o.getInt("roomId"), o.getInt("fromId"), o.getString("offer"))) } catch(e: Exception){} }
+            on("sfu:answer") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _sfuAnswer.tryEmit(SfuEvent(o.getInt("roomId"), o.getInt("fromId"), o.getString("answer"))) } catch(e: Exception){} }
+            on("sfu:ice") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _sfuIce.tryEmit(SfuIceEvent(o.getInt("roomId"), o.getInt("fromId"), o.getString("candidate"))) } catch(e: Exception){} }
+            on("call:offer") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _callOffer.tryEmit(CallOffer(o.getInt("callerId"), o.getString("offer"), o.getInt("callId"))) } catch(e: Exception){} }
+            on("call:answer") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _callAnswer.tryEmit(CallAnswer(o.getInt("calleeId"), o.getString("answer"), o.getInt("callId"))) } catch(e: Exception){} }
+            on("call:ice") { a -> try{ val o=org.json.JSONObject(a[0].toString()); _callIce.tryEmit(CallIce(o.getInt("fromId"), o.getString("candidate"), o.optString("sdpMid"), o.getInt("sdpMLineIndex"), o.getInt("callId"))) } catch(e: Exception){} }
+            on("call:hangup") { a -> try{ val id=org.json.JSONObject(a[0].toString()).getInt("callId"); _callEnded.tryEmit(com.messenger.app.data.remote.dto.CallDto(id,null,0,0,"voice","ended",0,null,null)) } catch(e: Exception){} }
+            on("call:incoming") { a -> try{ _callIncoming.tryEmit(gson.fromJson(a[0].toString(), com.messenger.app.data.remote.dto.CallDto::class.java)) } catch(e: Exception){} }
+            on("call:accepted") { a -> try{ _callAccepted.tryEmit(gson.fromJson(a[0].toString(), com.messenger.app.data.remote.dto.CallDto::class.java)) } catch(e: Exception){} }
+            on("call:ended") { a -> try{ _callEnded.tryEmit(gson.fromJson(a[0].toString(), com.messenger.app.data.remote.dto.CallDto::class.java)) } catch(e: Exception){} }
+            on("call:rejected") { a -> try{ _callEnded.tryEmit(gson.fromJson(a[0].toString(), com.messenger.app.data.remote.dto.CallDto::class.java)) } catch(e: Exception){} }
             connect()
         }
     }

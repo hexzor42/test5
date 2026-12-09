@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 fun StoriesBar(api: ApiService, socket: SocketManager? = null, onOpenUser: (Int)->Unit, onAddClick: ()->Unit){
     var feed by remember{ mutableStateOf<List<StoryFeedDto>>(emptyList()) }
     val scope = rememberCoroutineScope()
-    suspend fun refresh(){ try{ feed = api.storiesFeed() } catch(_:Exception){} }
+    suspend fun refresh(){ try{ feed = api.storiesFeed() } catch(e: Exception){} }
     LaunchedEffect(Unit){ refresh() }
     LaunchedEffect(socket){
         socket?.let{
@@ -77,10 +77,10 @@ fun StoryViewer(stories: List<StoryDto>, api: ApiService, socket: SocketManager?
     var poll by remember{ mutableStateOf<Map<String,Any>?>(null) }
     var showAddPoll by remember{ mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    suspend fun loadPoll(){ try{ val p = api.storyPoll(cur.id); poll = if(p["id"]!=null) p else null } catch(_:Exception){ poll=null } }
-    LaunchedEffect(idx){ onView(cur.id); try{ replies = api.storyReplies(cur.id).map{ mapOf("text" to (it as Map<*,*>)["text"].toString()) } } catch(_:Exception){}; loadPoll() }
+    suspend fun loadPoll(){ try{ val p = api.storyPoll(cur.id); poll = if(p["id"]!=null) p else null } catch(e: Exception){ poll=null } }
+    LaunchedEffect(idx){ onView(cur.id); try{ replies = api.storyReplies(cur.id).map{ mapOf("text" to (it as Map<*,*>)["text"].toString()) } } catch(e: Exception){}; loadPoll() }
     LaunchedEffect(socket){
-        socket?.storyReply?.collect{ if(it.storyId==cur.id) { try{ replies = api.storyReplies(cur.id).map{ m-> mapOf("text" to (m as Map<*,*>)["text"].toString()) } } catch(_:Exception){} } }
+        socket?.storyReply?.collect{ if(it.storyId==cur.id) { try{ replies = api.storyReplies(cur.id).map{ m-> mapOf("text" to (m as Map<*,*>)["text"].toString()) } } catch(e: Exception){} } }
     }
     Surface(modifier=Modifier.fillMaxSize(), color=Color.Black){
         Box(contentAlignment=Alignment.Center){
@@ -105,7 +105,7 @@ fun StoryViewer(stories: List<StoryDto>, api: ApiService, socket: SocketManager?
                                 val votes = (o["votes"] as? Double)?.toInt() ?: (o["votes"] as? Int ?: 0)
                                 val total = opts.sumOf{ (it["votes"] as? Double)?.toInt() ?: (it["votes"] as? Int ?: 0) }.coerceAtLeast(1)
                                 val pct = votes*100/total
-                                Button(onClick={ scope.launch{ try{ api.voteStoryPoll(cur.id, mapOf("optionId" to id)); loadPoll() } catch(_:Exception){} } }, modifier=Modifier.fillMaxWidth(), colors=ButtonDefaults.buttonColors(containerColor=Color.White.copy(0.2f)), contentPadding=PaddingValues(8.dp)){
+                                Button(onClick={ scope.launch{ try{ api.voteStoryPoll(cur.id, mapOf("optionId" to id)); loadPoll() } catch(e: Exception){} } }, modifier=Modifier.fillMaxWidth(), colors=ButtonDefaults.buttonColors(containerColor=Color.White.copy(0.2f)), contentPadding=PaddingValues(8.dp)){
                                     Column(Modifier.fillMaxWidth()){ Text(text, color=Color.White, style=MaterialTheme.typography.bodySmall); LinearProgressIndicator(progress={ pct/100f }, modifier=Modifier.fillMaxWidth().height(4.dp)); Text("$pct% • $votes", color=Color.White.copy(0.8f), style=MaterialTheme.typography.labelSmall) }
                                 }
                                 Spacer(Modifier.height(4.dp))
@@ -122,7 +122,7 @@ fun StoryViewer(stories: List<StoryDto>, api: ApiService, socket: SocketManager?
                     listOf("❤️","🔥","😂","😮","😢").forEach{ e ->
                         FilterChip(selected = reaction==e, onClick={
                             reaction=e
-                            scope.launch{ try{ api.reactStory(cur.id, mapOf("emoji" to e)) } catch(_:Exception){} }
+                            scope.launch{ try{ api.reactStory(cur.id, mapOf("emoji" to e)) } catch(e: Exception){} }
                         }, label={ Text(e) }, colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color.White.copy(0.2f)))
                     }
                 }
@@ -149,7 +149,7 @@ fun StoryViewer(stories: List<StoryDto>, api: ApiService, socket: SocketManager?
                     FilledIconButton(onClick={
                         if(replyText.isBlank()) return@FilledIconButton
                         val t=replyText; replyText=""
-                        scope.launch{ try{ api.replyStory(cur.id, mapOf("text" to t)) } catch(_:Exception){} }
+                        scope.launch{ try{ api.replyStory(cur.id, mapOf("text" to t)) } catch(e: Exception){} }
                     }){ Icon(Icons.Default.Send, null) }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -167,7 +167,7 @@ fun StoryViewer(stories: List<StoryDto>, api: ApiService, socket: SocketManager?
                 OutlinedTextField(value=o2, onValueChange={o2=it}, label={Text("Вариант 2")}, singleLine=true)
                 OutlinedTextField(value=o3, onValueChange={o3=it}, label={Text("Вариант 3")}, singleLine=true)
                 OutlinedTextField(value=o4, onValueChange={o4=it}, label={Text("Вариант 4 (опц.)")}, singleLine=true) }
-        }, confirmButton={ TextButton(onClick={ val opts=listOf(o1,o2,o3,o4).filter{it.isNotBlank()}; if(q.isNotBlank()&&opts.size>=2){ scope.launch{ try{ api.createStoryPoll(cur.id, mapOf("question" to q, "options" to opts)); loadPoll() } catch(_:Exception){} }; showAddPoll=false } }){ Text("Создать") } }, dismissButton={ TextButton(onClick={ showAddPoll=false }){ Text("Отмена") } })
+        }, confirmButton={ TextButton(onClick={ val opts=listOf(o1,o2,o3,o4).filter{it.isNotBlank()}; if(q.isNotBlank()&&opts.size>=2){ scope.launch{ try{ api.createStoryPoll(cur.id, mapOf("question" to q, "options" to opts)); loadPoll() } catch(e: Exception){} }; showAddPoll=false } }){ Text("Создать") } }, dismissButton={ TextButton(onClick={ showAddPoll=false }){ Text("Отмена") } })
     }
 }
 private fun formatStoryTime(ms:Long): String = "${(System.currentTimeMillis()-ms)/1000/60}м назад"

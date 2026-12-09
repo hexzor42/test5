@@ -61,7 +61,7 @@ fun ReportsScreen(api: ApiService, onBack: () -> Unit) {
                     items(reports) { r ->
                         ReportRow(r, isAdmin,
                             onReview={ action ->
-                                scope.launch{ try{ api.reviewReport((r["id"] as Double).toInt(), mapOf("action" to action)); refresh() } catch(_:Exception){} }
+                                scope.launch{ try{ api.reviewReport((r["id"] as Double).toInt(), mapOf("action" to action)); refresh() } catch(e: Exception){} }
                             }
                         )
                         Divider()
@@ -109,7 +109,7 @@ fun ReportsScreen(api: ApiService, onBack: () -> Unit) {
                             val body = mutableMapOf<String, Any?>("targetType" to targetType, "reason" to reason, "description" to desc.ifBlank{ null })
                             if(targetType=="user") body["targetUserId"] = targetUserId.toIntOrNull() ?: 0 else body["targetMessageId"] = targetMessageId.toIntOrNull() ?: 0
                             api.createReport(body); showCreate=false; refresh()
-                        } catch(_:Exception){}
+                        } catch(e: Exception){}
                     }
                 }){ Text("Отправить") }
             },

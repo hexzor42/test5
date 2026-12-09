@@ -44,8 +44,8 @@ fun SubscriptionScreen(api: ApiService, onBack: ()->Unit){
             plans = api.subscriptionPlans()
             val me = api.mySubscription()
             @Suppress("UNCHECKED_CAST") active = me["active"] as? Map<String,Any>
-            try { providers = api.subscriptionProviders() } catch(_:Exception){}
-        } catch(_:Exception){}
+            try { providers = api.subscriptionProviders() } catch(e: Exception){}
+        } catch(e: Exception){}
     }
     LaunchedEffect(Unit){ refresh() }
 
@@ -168,7 +168,7 @@ fun SubscriptionScreen(api: ApiService, onBack: ()->Unit){
                                         // Авто-симуляция оплаты для демо (в проде — реальный webhook)
                                         val subId = ((resp["subscription"] as? Map<*,*>)?.get("id") as? Double)?.toInt() ?: 0
                                         if(subId!=0){
-                                            try{ api.simulateSubscriptionPay(subId); Toast.makeText(ctx,"Оплата подтверждена — Premium активирован! ★",Toast.LENGTH_LONG).show(); refresh() } catch(_:Exception){}
+                                            try{ api.simulateSubscriptionPay(subId); Toast.makeText(ctx,"Оплата подтверждена — Premium активирован! ★",Toast.LENGTH_LONG).show(); refresh() } catch(e: Exception){}
                                         }
                                     } catch(e:Exception){ Toast.makeText(ctx, e.message ?: "Ошибка оплаты", Toast.LENGTH_LONG).show() }
                                     finally{ loading=false }
