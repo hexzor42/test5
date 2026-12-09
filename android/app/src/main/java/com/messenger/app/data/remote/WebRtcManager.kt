@@ -61,11 +61,12 @@ class WebRtcManager(private val ctx: Context, private val socket: SocketManager)
     }
 
     fun createOffer(onSdp: (String)->Unit){
-        pc?.createOffer(object: SdpObserver{
-            override fun onCreateSuccess(sdp: SessionDescription){
-                pc?.setLocalDescription(this, sdp)
-                onSdp(sdp.description)
-                socket.callOffer(remoteId, sdp.description, callId)
+        pc?.createOffer(object : SdpObserver() {
+            override fun onCreateSuccess(desc: SessionDescription?){
+                if(desc==null) return
+                pc?.setLocalDescription(this, desc)
+                onSdp(desc.description)
+                socket.callOffer(remoteId, desc.description, callId)
             }
             override fun onSetSuccess(){}
             override fun onCreateFailure(p0:String?){}
@@ -73,7 +74,7 @@ class WebRtcManager(private val ctx: Context, private val socket: SocketManager)
         }, MediaConstraints())
     }
     fun handleOffer(sdp:String, onAnswer: (String)->Unit){
-        pc?.setRemoteDescription(object: SdpObserver{
+        pc?.setRemoteDescription(object : SdpObserver() {
             override fun onCreateSuccess(p0:SessionDescription?){}
             override fun onSetSuccess(){ createAnswer(onAnswer) }
             override fun onCreateFailure(p0:String?){}
@@ -81,11 +82,12 @@ class WebRtcManager(private val ctx: Context, private val socket: SocketManager)
         }, SessionDescription(SessionDescription.Type.OFFER, sdp))
     }
     private fun createAnswer(onSdp:(String)->Unit){
-        pc?.createAnswer(object:SdpObserver{
-            override fun onCreateSuccess(sdp:SessionDescription){
-                pc?.setLocalDescription(this, sdp)
-                onSdp(sdp.description)
-                socket.callAnswer(remoteId, sdp.description, callId)
+        pc?.createAnswer(object : SdpObserver() {
+            override fun onCreateSuccess(desc: SessionDescription?){
+                if(desc==null) return
+                pc?.setLocalDescription(this, desc)
+                onSdp(desc.description)
+                socket.callAnswer(remoteId, desc.description, callId)
             }
             override fun onSetSuccess(){}; override fun onCreateFailure(p0:String?){}; override fun onSetFailure(p0:String?){}
         }, MediaConstraints())
