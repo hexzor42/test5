@@ -2,6 +2,7 @@ package com.messenger.app.ui.chats
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -32,7 +33,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ChatsScreen(api: ApiService, socket: SocketManager, session: SessionManager, onOpenChat: (Int) -> Unit, onOpenFolders: ()->Unit, onOpenBots: ()->Unit, onOpenPremium: ()->Unit = {}, onOpenReports: ()->Unit = {}, onOpenVerification: ()->Unit = {}, onLogout: () -> Unit) {
     var chats by remember { mutableStateOf<List<ChatDto>>(emptyList()) }

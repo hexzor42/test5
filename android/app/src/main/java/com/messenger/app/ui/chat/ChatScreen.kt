@@ -9,7 +9,9 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -34,6 +37,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -97,6 +101,8 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
     DisposableEffect(Unit){ onDispose{ player.release(); soundManager.release() } }
     var forwardMode by remember { mutableStateOf(false) }
     var selectedForForward by remember { mutableStateOf(setOf<Int>()) }
+    var meId by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(Unit){ try{ meId = api.me().id } catch(e: Exception) {} }
 
     suspend fun load(initial: Boolean = true) {
         try {
@@ -205,8 +211,6 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
             } catch(e: Exception) {}
         }
     }
-    var meId by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(Unit){ try{ meId = api.me().id } catch(e: Exception) {} }
     var isTypingSent by remember { mutableStateOf(false) }
     LaunchedEffect(input){ if(input.isNotEmpty()&&!isTypingSent){ socket.sendTyping(chatId,true); isTypingSent=true }; if(input.isEmpty()&&isTypingSent){ socket.sendTyping(chatId,false); isTypingSent=false } }
 
@@ -614,12 +618,12 @@ private fun MessageBubble(
     var offsetX by remember { mutableStateOf(0f) }
     Column(
         modifier=Modifier.fillMaxWidth().pointerInput(Unit){
-            androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+            detectHorizontalDragGestures(
                 onDragEnd = {
                     if (offsetX > 120) onReply()
                     offsetX = 0f
                 },
-                onHorizontalDrag = { _, dragAmount -> offsetX += dragAmount }
+                onHorizontalDrag = { _, dragAmount: Float -> offsetX += dragAmount }
             )
         },
         horizontalAlignment=if(mine) Alignment.End else Alignment.Start
@@ -750,7 +754,6 @@ private fun MessageBubble(
  * для хвоста при открытии — каскад с задержкой, для новых — сразу с пружиной.
  * Использует animateItemPlacement для мягкой перестройки списка.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AnimatedMessageContainer(
     key: Int,
@@ -759,43 +762,35 @@ private fun AnimatedMessageContainer(
     delayMillis: Long = 0L,
     content: @Composable () -> Unit
 ) {
-    // плавная перестановка при появлении новых + при подгрузке истории
-    val placementModifier = Modifier.animateItemPlacement(
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f)
-    )
     if (!animateIn) {
-        // история — без входной анимации, только плавный сдвиг
-        Box(modifier = placementModifier) { content() }
+        Box { content() }
         return
     }
-    // входная анимация для новых / каскада — чуть снизу + из стороны отправителя
     var visible by remember(key) { mutableStateOf(false) }
-    // стартовые значения: чуть снизу, полупрозрачно, сжато
-    val alpha = remember(key) { androidx.compose.animation.core.Animatable(0f) }
-    val scale = remember(key) { androidx.compose.animation.core.Animatable(0.88f) }
-    val transY = remember(key) { androidx.compose.animation.core.Animatable(22f) }
-    val transX = remember(key) { androidx.compose.animation.core.Animatable(if (isMine) 28f else -28f) }
+    val alpha = remember(key) { Animatable(0f) }
+    val scale = remember(key) { Animatable(0.88f) }
+    val transY = remember(key) { Animatable(22f) }
+    val transX = remember(key) { Animatable(if (isMine) 28f else -28f) }
 
     LaunchedEffect(key) {
-        if (delayMillis > 0) kotlinx.coroutines.delay(delayMillis)
+        if (delayMillis > 0) delay(delayMillis)
         visible = true
-        // параллельно четыре анимации
-        kotlinx.coroutines.launch {
+        launch {
             alpha.animateTo(1f, animationSpec = tween(260, easing = FastOutSlowInEasing))
         }
-        kotlinx.coroutines.launch {
+        launch {
             scale.animateTo(1f, animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f))
         }
-        kotlinx.coroutines.launch {
+        launch {
             transY.animateTo(0f, animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f))
         }
-        kotlinx.coroutines.launch {
+        launch {
             transX.animateTo(0f, animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f))
         }
     }
 
     Box(
-        modifier = placementModifier.graphicsLayer(
+        modifier = Modifier.graphicsLayer(
             alpha = alpha.value,
             scaleX = scale.value,
             scaleY = scale.value,
@@ -824,7 +819,7 @@ private fun RecordingBar(recordSec: Int, onCancel: ()->Unit, onSend: ()->Unit){
     Surface(color=Color(0xFF1A1333), modifier=Modifier.fillMaxWidth()){
         Row(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=12.dp), verticalAlignment=Alignment.CenterVertically){
             // пульсирующий микрофон
-            val scale by infinite.animateFloat(initValue=1f, targetValue=1.15f, animationSpec=infiniteRepeatable(tween(500, easing=FastOutSlowInEasing), RepeatMode.Reverse), label="micPulse")
+            val scale by infinite.animateFloat(initialValue=1f, targetValue=1.15f, animationSpec=infiniteRepeatable(tween(500, easing=FastOutSlowInEasing), RepeatMode.Reverse), label="micPulse")
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFFFF5E78)), contentAlignment=Alignment.Center){
                 Icon(Icons.Default.Mic, null, tint=Color.White, modifier=Modifier.size(20.dp).let{ if(scale!=1f) it else it })
             }
@@ -834,7 +829,7 @@ private fun RecordingBar(recordSec: Int, onCancel: ()->Unit, onSend: ()->Unit){
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(3.dp)){
                     repeat(24){ i ->
-                        val h by infinite.animateFloat(initValue=6f, targetValue=20f + (i%5)*3f, animationSpec=infiniteRepeatable(tween(300 + i*20, easing=LinearEasing), RepeatMode.Reverse), label="bar$i")
+                        val h by infinite.animateFloat(initialValue=6f, targetValue=20f + (i%5)*3f, animationSpec=infiniteRepeatable(tween(300 + i*20, easing=LinearEasing), RepeatMode.Reverse), label="bar$i")
                         Box(Modifier.width(3.dp).height(h.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha=0.7f + 0.3f * (i/24f))))
                     }
                 }
@@ -876,7 +871,7 @@ private fun VoiceBubble(isPlaying: Boolean, isMine: Boolean, durationSec: Int, o
                 repeat(20){ i ->
                     val base = 6f + (kotlin.math.abs(kotlin.math.sin(i*0.9f)) * 14f)
                     val h = if(isPlaying){
-                        val phase = infinite.animateFloat(initValue=base*0.6f, targetValue=base, animationSpec=infiniteRepeatable(tween(350 + i*30), RepeatMode.Reverse), label="p$i").value
+                        val phase = infinite.animateFloat(initialValue=base*0.6f, targetValue=base, animationSpec=infiniteRepeatable(tween(350 + i*30), RepeatMode.Reverse), label="p$i").value
                         phase
                     } else base
                     val played = i/20f < prog
