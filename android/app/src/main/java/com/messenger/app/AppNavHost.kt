@@ -46,7 +46,7 @@ fun AppNavHost() {
 
     // глобальный слушатель входящих звонков — показываем уведомление/переход
     LaunchedEffect(Unit){
-        launch { socket.callIncoming.collect { call -> nav.navigate("call/${call.id}/0/${call.type=="video"}") } }
+        launch { socket.callIncoming.collect { call -> nav.navigate("call/${call.id}/0/${call.type=="video"}/${call.caller_id}") } }
     }
 
     NavHost(navController = nav, startDestination = start!!) {
@@ -79,18 +79,19 @@ fun AppNavHost() {
                     scope.launch{
                         try{
                             val call = api.createCall(mapOf("calleeId" to peerId, "chatId" to chatId, "type" to if(isVideo) "video" else "voice"))
-                            nav.navigate("call/${call.id}/1/$isVideo")
+                            nav.navigate("call/${call.id}/1/$isVideo/$peerId")
                         } catch(e: Exception){}
                     }
                 })
         }
         composable("folders"){ FoldersScreen(api=api, onBack={ nav.popBackStack() }) }
         composable("bots"){ BotsScreen(api=api, onBack={ nav.popBackStack() }) }
-        composable("call/{callId}/{outgoing}/{video}", arguments=listOf(navArgument("callId"){type=NavType.IntType}, navArgument("outgoing"){type=NavType.IntType}, navArgument("video"){type=NavType.BoolType})){ bs->
+        composable("call/{callId}/{outgoing}/{video}/{peerId}", arguments=listOf(navArgument("callId"){type=NavType.IntType}, navArgument("outgoing"){type=NavType.IntType}, navArgument("video"){type=NavType.BoolType}, navArgument("peerId"){type=NavType.IntType})){ bs->
             val cid=bs.arguments!!.getInt("callId")
             val out=bs.arguments!!.getInt("outgoing")==1
             val vid=bs.arguments!!.getBoolean("video")
-            CallScreen(callId=cid, isOutgoing=out, isVideo=vid, peerName="Звонок #$cid", api=api, socket=socket, onHangup={ nav.popBackStack() })
+            val pid=bs.arguments!!.getInt("peerId")
+            CallScreen(callId=cid, peerId=pid, isOutgoing=out, isVideo=vid, peerName="Звонок #$cid", api=api, socket=socket, onHangup={ nav.popBackStack() })
         }
         composable("premium"){ SubscriptionScreen(api=api, onBack={ nav.popBackStack() }) }
         composable("reports"){ ReportsScreen(api=api, onBack={ nav.popBackStack() }) }

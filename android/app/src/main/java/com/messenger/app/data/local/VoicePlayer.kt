@@ -25,7 +25,8 @@ class VoicePlayer(private val context: Context) {
                     stop(); onDone()
                 }
             })
-            exo.setMediaItem(MediaItem.fromUri(url))
+            val item = MediaItem.Builder().setUri(url).setMimeType(androidx.media3.common.MimeTypes.AUDIO_MP4).build()
+            exo.setMediaItem(item)
             exo.prepare()
             exo.play()
             playingUrl = url

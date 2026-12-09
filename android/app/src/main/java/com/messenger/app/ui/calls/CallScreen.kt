@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-fun CallScreen(callId:Int, isOutgoing:Boolean, isVideo:Boolean, peerName:String, api:ApiService, socket:SocketManager, onHangup:()->Unit){
+fun CallScreen(callId:Int, peerId:Int, isOutgoing:Boolean, isVideo:Boolean, peerName:String, api:ApiService, socket:SocketManager, onHangup:()->Unit){
     val ctx=LocalContext.current
     var status by remember{ mutableStateOf(if(isOutgoing) "Вызов..." else "Входящий...") }
     var durationSec by remember{ mutableStateOf(0) }
@@ -38,15 +38,26 @@ fun CallScreen(callId:Int, isOutgoing:Boolean, isVideo:Boolean, peerName:String,
     LaunchedEffect(Unit){
         if(!micPerm.status.isGranted) micPerm.launchPermissionRequest()
         if(isVideo && !camPerm.status.isGranted) camPerm.launchPermissionRequest()
-        // подписаться на события
+
+        webrtc.initCall(peerId, callId, isVideo)
+
         launch{ socket.callAccepted.collect{ status="Разговор" } }
-        launch{ socket.callEnded.collect{ status="Завершён"; onHangup() } }
-        launch{ socket.callAnswer.collect{ ans -> webrtc.handleAnswer(ans.sdp) } }
-        launch{ socket.callIce.collect{ ice -> webrtc.handleIce(ice.candidate, ice.sdpMid, ice.idx) } }
-        // если исходящий — создать offer
+        launch{ socket.callEnded.collect{ status="Завершён"; webrtc.hangup(); onHangup() } }
+        launch{ socket.callAnswer.collect{ ans -> if(ans.callId==callId) webrtc.handleAnswer(ans.sdp) } }
+        launch{ socket.callIce.collect{ ice -> if(ice.callId==callId) webrtc.handleIce(ice.candidate, ice.sdpMid, ice.idx) } }
+        launch{ socket.callOffer.collect{ offer ->
+            if(offer.callId==callId){
+                status="Разговор"
+                webrtc.handleOffer(offer.sdp){ /* answer sent inside webrtc */ }
+            }
+        }}
+
         if(isOutgoing){
-            webrtc.initCall(0, callId, isVideo)
-            webrtc.createOffer{ /* offer шлётся внутри */ }
+            // небольшая задержка чтобы peer успел инициализировать
+            kotlinx.coroutines.delay(500)
+            webrtc.createOffer{ }
+        } else {
+            status="Разговор"
         }
     }
     LaunchedEffect(status){
@@ -64,7 +75,7 @@ fun CallScreen(callId:Int, isOutgoing:Boolean, isVideo:Boolean, peerName:String,
             Spacer(Modifier.height(24.dp))
             if(isVideo){
                 Box(modifier=Modifier.size(240.dp, 340.dp).clip(MaterialTheme.shapes.medium).background(Color.Black), contentAlignment=Alignment.Center){
-                    Text("📹 Видео (WebRTC SurfaceViewRenderer)", color=Color.White)
+                    Text("📹 Видео (WebRTC)", color=Color.White)
                 }
             } else {
                 Surface(shape=CircleShape, color=MaterialTheme.colorScheme.primary, modifier=Modifier.size(120.dp)){
@@ -84,7 +95,7 @@ fun CallScreen(callId:Int, isOutgoing:Boolean, isVideo:Boolean, peerName:String,
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Text("WebRTC STUN google • сигналинг socket.io • запись не ведётся", color=Color.White.copy(0.6f), style=MaterialTheme.typography.labelSmall)
+            Text("Caducei • STUN google • сигналинг socket.io", color=Color.White.copy(0.6f), style=MaterialTheme.typography.labelSmall)
         }
     }
 }

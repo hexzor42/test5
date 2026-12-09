@@ -5,6 +5,9 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,13 +28,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import coil.compose.AsyncImage
 import com.messenger.app.data.local.CryptoManager
+import com.messenger.app.data.local.SoundManager
 import com.messenger.app.data.local.VoicePlayer
 import com.messenger.app.data.local.VoiceRecorder
 import com.messenger.app.data.remote.ApiFactory
@@ -54,6 +63,8 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
     val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var messages by remember { mutableStateOf<List<MessageDto>>(emptyList()) }
     var detail by remember { mutableStateOf<com.messenger.app.data.remote.dto.ChatDetailDto?>(null) }
     var input by remember { mutableStateOf("") }
@@ -76,9 +87,14 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
     val listState = rememberLazyListState()
     val recorder = remember { VoiceRecorder(ctx) }
     val player = remember { VoicePlayer(ctx) }
+    val soundManager = remember { SoundManager(ctx) }
+    val haptics = LocalHapticFeedback.current
     var playingUrl by remember { mutableStateOf<String?>(null) }
     var showTopMenu by remember { mutableStateOf(false) }
-    DisposableEffect(Unit){ onDispose{ player.release() } }
+    var initialLoadDone by remember { mutableStateOf(false) }
+    // id самых свежих сообщений после первой загрузки — только они анимируются при старте каскадом
+    var animatableIds by remember { mutableStateOf(setOf<Int>()) }
+    DisposableEffect(Unit){ onDispose{ player.release(); soundManager.release() } }
     var forwardMode by remember { mutableStateOf(false) }
     var selectedForForward by remember { mutableStateOf(setOf<Int>()) }
 
@@ -94,6 +110,15 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
             }
             if (first.isNotEmpty()) api.markRead(chatId, mapOf("lastId" to first.last().id))
             hasMore = first.size >= 40
+            if (initial) {
+                // каскадная анимация только для последних 8 сообщений при первом открытии
+                val tail = first.takeLast(8).map { it.id }.toSet()
+                animatableIds = tail
+                initialLoadDone = true
+                // через 800мс снимаем флаг чтобы старые не анимировались при скролле
+                kotlinx.coroutines.delay(900)
+                animatableIds = emptySet()
+            }
         } catch (_: Exception) {}
     }
     LaunchedEffect(chatId) { load(); socket.joinChat(chatId) }
@@ -108,7 +133,18 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                     if (key != null) try { m = m.copy(text = crypto.aesDecrypt(txt, key)) } catch(e: Exception) {}
                 }
             }
-            messages = messages + m; try { api.markRead(chatId, mapOf("lastId" to m.id)) } catch(e: Exception) {}
+            val isMine = meId != null && m.senderId == meId
+            messages = messages + m
+            // звук: только для свежих сообщений после первой загрузки
+            if (initialLoadDone) {
+                if (isMine) {
+                    // своё уже проиграли оптимистично при нажатии Send; эхо не дублируем
+                } else {
+                    try { soundManager.playReceived() } catch(_: Exception) {}
+                    try { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) } catch(_: Exception) {}
+                }
+            }
+            try { api.markRead(chatId, mapOf("lastId" to m.id)) } catch(e: Exception) {}
         }}
         launch { socket.updated.collect { u -> var m=u; if (detail?.isEncrypted==true && m.isEncrypted) { val txt=m.text; if(txt!=null){ val k=crypto.getChatKey(chatId); if(k!=null) try{m=m.copy(text=crypto.aesDecrypt(txt,k))}catch(e: Exception) {} } }; messages = messages.map{ n -> if(n.id==m.id) m else n } } }
         launch { socket.deleted.collect { e -> if (e.chatId==chatId) messages = messages.map{ if(it.id==e.id) it.copy(deleted=true, text=null, fileUrl=null) else it } } }
@@ -150,6 +186,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                 val res = api.upload(part)
                 val url = res["url"]!!
                 val type = when { mime.startsWith("image") -> "image"; mime.startsWith("video")->"video"; mime.startsWith("audio")->"voice"; else->"file" }
+                try { soundManager.playSent() } catch(_: Exception) {}
                 socket.sendMessage(chatId, text=null, type=type, fileUrl=url)
             } catch(e: Exception) {}
         }
@@ -163,6 +200,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
             try{
                 val part = MultipartBody.Part.createFormData("file", file.name, file.readBytes().toRequestBody("audio/mp4".toMediaTypeOrNull()))
                 val res = api.upload(part)
+                try { soundManager.playSent() } catch(_: Exception) {}
                 socket.sendMessage(chatId, text=null, type="voice", fileUrl=res["url"]!!, duration=dur)
             } catch(e: Exception) {}
         }
@@ -184,11 +222,19 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(url = ApiFactory.fileUrl(detail?.avatarUrl), fallback = (detail?.title?.take(1) ?: "C").uppercase(), size = 36)
+                        val avatarFallback = when {
+                            detail?.type == "direct" -> (detail?.members?.firstOrNull{ it.id != meId }?.displayName?.take(1) ?: detail?.title?.take(1) ?: "C")
+                            else -> (detail?.title?.take(1) ?: "C")
+                        }
+                        Avatar(url = ApiFactory.fileUrl(detail?.avatarUrl), fallback = avatarFallback.uppercase(), size = 36)
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(detail?.title ?: "Чат #$chatId", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                                val titleText = when {
+                                    detail?.type == "direct" -> detail?.members?.firstOrNull{ it.id != meId }?.displayName ?: detail?.members?.firstOrNull{ it.id != meId }?.username ?: detail?.title ?: "Чат #$chatId"
+                                    else -> detail?.title ?: "Чат #$chatId"
+                                }
+                                Text(titleText, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                                 // галочка верификации у собеседника
                                 val otherVerified = detail?.members?.firstOrNull{ it.id != meId }?.isVerified == true
                                 val otherBadge = detail?.members?.firstOrNull{ it.id != meId }?.verifiedBadge ?: "blue"
@@ -314,14 +360,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                 }
                 if (showEmoji) EmojiBar(onPick={ e -> input += e })
                 if (isRecording) {
-                    Surface(color=MaterialTheme.colorScheme.errorContainer, modifier=Modifier.fillMaxWidth()){
-                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment=Alignment.CenterVertically){
-                            Icon(Icons.Default.Mic,null, tint=MaterialTheme.colorScheme.error); Spacer(Modifier.width(8.dp))
-                            Text("● ${recordSec/60}:${String.format("%02d",recordSec%60)}  отпустите для отправки", style=MaterialTheme.typography.bodyMedium, modifier=Modifier.weight(1f))
-                            TextButton(onClick={ stopRecord(true) }){ Text("Отмена") }
-                            Button(onClick={ stopRecord(false) }){ Text("Стоп") }
-                        }
-                    }
+                    RecordingBar(recordSec=recordSec, onCancel={ stopRecord(true) }, onSend={ stopRecord(false) })
                 } else {
                     Row(Modifier.fillMaxWidth().padding(8.dp).navigationBarsPadding(), verticalAlignment=Alignment.Bottom){
                         IconButton(onClick={ showEmoji=!showEmoji }){ Icon(Icons.Default.Mood,null) }
@@ -355,6 +394,8 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                                             val key=crypto.getChatKey(chatId) ?: crypto.generateAesKey().also{ scope.launch{ crypto.saveChatKey(chatId,it) } }
                                             try{ toSend=crypto.aesEncrypt(txt,key); encFlag=true } catch(e: Exception) {}
                                         }
+                                        // фирменный звук отправки — мягкий стеклянный пузырь, не WhatsApp/Telegram
+                                        try { soundManager.playSent(); haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) } catch(_: Exception) {}
                                         socket.sendMessage(chatId, text=toSend, isEncrypted=encFlag, replyTo=replyTo?.id)
                                         // fallback REST если сокет не дошел (опционально)
                                     }
@@ -363,7 +404,6 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                             }, modifier=Modifier.size(48.dp)){ Icon(Icons.Default.Send, contentDescription="Отправить") }
                         }
                     }
-                    Text("Удерживайте 🎙 для голосового  •  свайп по сообщению → ответ  •  долгое нажатие → меню", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant, modifier=Modifier.padding(start=16.dp,bottom=4.dp))
                 }
                 if (forwardMode && selectedForForward.isNotEmpty()) {
                     Surface(color=MaterialTheme.colorScheme.primaryContainer){
@@ -384,8 +424,16 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
             }
         }
     ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize().background(MaterialTheme.colorScheme.background)){
-            LazyColumn(state=listState, modifier=Modifier.fillMaxSize().padding(horizontal=8.dp), contentPadding=PaddingValues(vertical=8.dp)){
+        Box(
+            Modifier.padding(pad).fillMaxSize().background(MaterialTheme.colorScheme.background)
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null
+                ) { focusManager.clearFocus(); keyboardController?.hide() }
+        ){
+            LazyColumn(state=listState, modifier=Modifier.fillMaxSize().padding(horizontal=8.dp).pointerInput(Unit){
+                detectTapGestures(onTap = { focusManager.clearFocus(); keyboardController?.hide() })
+            }, contentPadding=PaddingValues(vertical=8.dp)){
                 if (loadingMore) item{ Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment=Alignment.Center){ CircularProgressIndicator(modifier=Modifier.size(20.dp)) } }
                 if (detail?.pinnedMessageIds?.isNotEmpty()==true) {
                     item{
@@ -397,12 +445,30 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                         }
                     }
                 }
-                items(messages, key={it.id}) { msg ->
+                itemsIndexed(messages, key={_, it -> it.id}) { idx, msg ->
                     val isMe = meId!=null && msg.senderId==meId
+                    val replyPrev = msg.replyTo?.let{ rid -> messages.firstOrNull{ it.id==rid } }
+                    // Плавное появление: каждое новое сообщение вылетает с пружиной,
+                    // старые при первом открытии — каскадом, история без анимации не прыгает
+                    val isNewTail = initialLoadDone && idx >= messages.size - 3
+                    val shouldAnimate = msg.id in animatableIds || isNewTail
+                    val staggerDelay = if (msg.id in animatableIds) {
+                        // каскад при открытии: 55мс между соседними из хвоста
+                        val tailStart = messages.size - animatableIds.size
+                        ((idx - tailStart).coerceAtLeast(0) * 55L)
+                    } else 0L
+                    AnimatedMessageContainer(
+                        key = msg.id,
+                        isMine = isMe,
+                        animateIn = shouldAnimate,
+                        delayMillis = staggerDelay
+                    ) {
                     MessageBubble(
                         msg=msg, isMine=isMe, isPinned=msg.isPinned,
                         isPlaying=playingUrl==ApiFactory.fileUrl(msg.fileUrl),
                         forwardMode=forwardMode, selected=msg.id in selectedForForward,
+                        api=api,
+                        replyPreview=replyPrev,
                         onTogglePlay={
                             val url=ApiFactory.fileUrl(msg.fileUrl) ?: return@MessageBubble
                             if(playingUrl==url){ player.stop(); playingUrl=null } else { player.toggle(url){ playingUrl=null }; playingUrl=url }
@@ -416,10 +482,10 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                         onCopy={ clipboard.setText(AnnotatedString(msg.text ?: "")); Toast.makeText(ctx,"Скопировано",Toast.LENGTH_SHORT).show() },
                         onReact={ emoji -> socket.sendReaction(msg.id, emoji) },
                         onVote={ optId -> scope.launch{ try{ val votes=api.votePoll(msg.id, mapOf("optionId" to optId)); messages=messages.map{ if(it.id==msg.id) it.copy(poll=votes) else it } } catch(e: Exception) {} } },
-                        api=api,
                         onEnterForwardMode={ forwardMode=true; selectedForForward=setOf(msg.id) },
                         onReport={ reportMsg = msg }
                     )
+                    } // AnimatedMessageContainer
                     Spacer(Modifier.height(6.dp))
                 }
                 if(typingUser!=null) item{ Text("печатает...", style=MaterialTheme.typography.labelSmall, modifier=Modifier.padding(8.dp)) }
@@ -537,13 +603,27 @@ private fun MessageBubble(
     msg: MessageDto, isMine: Boolean, isPinned: Boolean, isPlaying: Boolean,
     forwardMode: Boolean, selected: Boolean,
     api: com.messenger.app.data.remote.ApiService,
+    replyPreview: MessageDto? = null,
     onTogglePlay: ()->Unit, onReply:()->Unit, onEdit:()->Unit, onDelete:()->Unit,
     onForward:()->Unit, onToggleForward:()->Unit, onPin:()->Unit, onCopy:()->Unit, onReact:(String)->Unit,
     onVote:(Int)->Unit, onEnterForwardMode:()->Unit, onReport: ()->Unit = {}
 ){
     val mine=isMine
     var showMenu by remember{ mutableStateOf(false) }
-    Column(modifier=Modifier.fillMaxWidth(), horizontalAlignment=if(mine) Alignment.End else Alignment.Start){
+    // свайп для ответа
+    var offsetX by remember { mutableStateOf(0f) }
+    Column(
+        modifier=Modifier.fillMaxWidth().pointerInput(Unit){
+            androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                onDragEnd = {
+                    if (offsetX > 120) onReply()
+                    offsetX = 0f
+                },
+                onHorizontalDrag = { _, dragAmount -> offsetX += dragAmount }
+            )
+        },
+        horizontalAlignment=if(mine) Alignment.End else Alignment.Start
+    ){
         if(msg.forwardFrom!=null) Text("↪ Переслано", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.primary)
         if(msg.isEncrypted) Text("🔒 E2E", style=MaterialTheme.typography.labelSmall, color=Color(0xFF2AABEE))
         Surface(
@@ -558,6 +638,17 @@ private fun MessageBubble(
             )
         ){
             Column(Modifier.padding(10.dp)){
+                // цитата ответа — показывается над сообщением
+                if(msg.replyTo != null){
+                    val previewText = replyPreview?.let { it.text ?: when(it.type){ "voice"->"🎙 Голосовое"; "image"->"📷 Фото"; "file"->"📎 Файл"; "poll"->"📊 Опрос"; else->it.type } } ?: "сообщение #${msg.replyTo}"
+                    Surface(color=if(mine) Color.White.copy(alpha=0.2f) else MaterialTheme.colorScheme.surfaceVariant, shape=RoundedCornerShape(8.dp), modifier=Modifier.fillMaxWidth().padding(bottom=6.dp)){
+                        Row(Modifier.padding(6.dp), verticalAlignment=Alignment.CenterVertically){
+                            Box(Modifier.width(3.dp).height(24.dp).background(if(mine) Color.White else MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
+                            Spacer(Modifier.width(6.dp))
+                            Column{ Text("Ответ", style=MaterialTheme.typography.labelSmall, color=if(mine) Color.White.copy(0.9f) else MaterialTheme.colorScheme.primary); Text(previewText, maxLines=1, overflow=TextOverflow.Ellipsis, style=MaterialTheme.typography.bodySmall, color=if(mine) Color.White.copy(0.85f) else MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                    }
+                }
                 if(msg.deleted){
                     Text("Сообщение удалено", style=MaterialTheme.typography.bodySmall, color=if(mine) Color.White.copy(alpha=0.9f) else MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
@@ -566,13 +657,7 @@ private fun MessageBubble(
                         if(!msg.text.isNullOrBlank()) Spacer(Modifier.height(6.dp))
                     }
                     if(msg.type=="voice" && msg.fileUrl!=null){
-                        Row(verticalAlignment=Alignment.CenterVertically, modifier=Modifier.combinedClickable(onClick=onTogglePlay, onLongClick={ showMenu=true })){
-                            Icon(if(isPlaying) Icons.Default.StopCircle else Icons.Default.PlayCircle, null, tint=if(mine) Color.White else MaterialTheme.colorScheme.primary, modifier=Modifier.size(36.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Column{ Text("Голосовое • ${msg.duration ?: 0}с", color=if(mine) Color.White else Color.Unspecified, style=MaterialTheme.typography.bodyMedium)
-                                LinearProgressIndicator(progress={ if(isPlaying) 0.6f else 0f }, modifier=Modifier.width(120.dp).height(4.dp).clip(RoundedCornerShape(2.dp)))
-                            }
-                        }
+                        VoiceBubble(isPlaying=isPlaying, isMine=mine, durationSec=msg.duration ?: 0, onTogglePlay=onTogglePlay, onLongClick={ showMenu=true })
                     }
                     if(msg.type=="poll" && msg.poll!=null){
                         Text(msg.text ?: "Опрос", style=MaterialTheme.typography.titleSmall, color=if(mine) Color.White else Color.Unspecified)
@@ -659,6 +744,69 @@ private fun MessageBubble(
     }
 }
 
+/**
+ * Плавный вылет сообщения: fade + slide снизу + пружинный scale.
+ * Для истории анимация отключена (animateIn=false) — мгновенно и без прыжков,
+ * для хвоста при открытии — каскад с задержкой, для новых — сразу с пружиной.
+ * Использует animateItemPlacement для мягкой перестройки списка.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AnimatedMessageContainer(
+    key: Int,
+    isMine: Boolean,
+    animateIn: Boolean,
+    delayMillis: Long = 0L,
+    content: @Composable () -> Unit
+) {
+    // плавная перестановка при появлении новых + при подгрузке истории
+    val placementModifier = Modifier.animateItemPlacement(
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f)
+    )
+    if (!animateIn) {
+        // история — без входной анимации, только плавный сдвиг
+        Box(modifier = placementModifier) { content() }
+        return
+    }
+    // входная анимация для новых / каскада — чуть снизу + из стороны отправителя
+    var visible by remember(key) { mutableStateOf(false) }
+    // стартовые значения: чуть снизу, полупрозрачно, сжато
+    val alpha = remember(key) { androidx.compose.animation.core.Animatable(0f) }
+    val scale = remember(key) { androidx.compose.animation.core.Animatable(0.88f) }
+    val transY = remember(key) { androidx.compose.animation.core.Animatable(22f) }
+    val transX = remember(key) { androidx.compose.animation.core.Animatable(if (isMine) 28f else -28f) }
+
+    LaunchedEffect(key) {
+        if (delayMillis > 0) kotlinx.coroutines.delay(delayMillis)
+        visible = true
+        // параллельно четыре анимации
+        kotlinx.coroutines.launch {
+            alpha.animateTo(1f, animationSpec = tween(260, easing = FastOutSlowInEasing))
+        }
+        kotlinx.coroutines.launch {
+            scale.animateTo(1f, animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f))
+        }
+        kotlinx.coroutines.launch {
+            transY.animateTo(0f, animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f))
+        }
+        kotlinx.coroutines.launch {
+            transX.animateTo(0f, animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f))
+        }
+    }
+
+    Box(
+        modifier = placementModifier.graphicsLayer(
+            alpha = alpha.value,
+            scaleX = scale.value,
+            scaleY = scale.value,
+            translationX = transX.value,
+            translationY = transY.value
+        )
+    ) {
+        content()
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EmojiBar(onPick:(String)->Unit){
@@ -666,6 +814,80 @@ private fun EmojiBar(onPick:(String)->Unit){
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(8.dp)){
         androidx.compose.foundation.layout.FlowRow(modifier=Modifier.fillMaxWidth()){
             emojis.forEach{ e -> TextButton(onClick={ onPick(e) }){ Text(e, style=MaterialTheme.typography.titleMedium) } }
+        }
+    }
+}
+
+@Composable
+private fun RecordingBar(recordSec: Int, onCancel: ()->Unit, onSend: ()->Unit){
+    val infinite = rememberInfiniteTransition(label="recWave")
+    Surface(color=Color(0xFF1A1333), modifier=Modifier.fillMaxWidth()){
+        Row(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=12.dp), verticalAlignment=Alignment.CenterVertically){
+            // пульсирующий микрофон
+            val scale by infinite.animateFloat(initValue=1f, targetValue=1.15f, animationSpec=infiniteRepeatable(tween(500, easing=FastOutSlowInEasing), RepeatMode.Reverse), label="micPulse")
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFFFF5E78)), contentAlignment=Alignment.Center){
+                Icon(Icons.Default.Mic, null, tint=Color.White, modifier=Modifier.size(20.dp).let{ if(scale!=1f) it else it })
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)){
+                Text(String.format("%02d:%02d", recordSec/60, recordSec%60), style=MaterialTheme.typography.titleMedium, color=Color.White)
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(3.dp)){
+                    repeat(24){ i ->
+                        val h by infinite.animateFloat(initValue=6f, targetValue=20f + (i%5)*3f, animationSpec=infiniteRepeatable(tween(300 + i*20, easing=LinearEasing), RepeatMode.Reverse), label="bar$i")
+                        Box(Modifier.width(3.dp).height(h.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha=0.7f + 0.3f * (i/24f))))
+                    }
+                }
+                Text("свайп для отмены • отпустите для отправки", style=MaterialTheme.typography.labelSmall, color=Color.White.copy(0.6f))
+            }
+            TextButton(onClick=onCancel){ Text("Отмена", color=Color.White) }
+            Spacer(Modifier.width(4.dp))
+            Button(onClick=onSend, colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF6C5CE7)), shape=RoundedCornerShape(20.dp)){ Text("Отправить") }
+        }
+    }
+}
+
+@Composable
+private fun VoiceBubble(isPlaying: Boolean, isMine: Boolean, durationSec: Int, onTogglePlay: ()->Unit, onLongClick: ()->Unit){
+    val infinite = rememberInfiniteTransition(label="playWave")
+    // плавный прогресс 0..1 за duration
+    var prog by remember(durationSec, isPlaying) { mutableFloatStateOf(0f) }
+    LaunchedEffect(isPlaying, durationSec){
+        if(isPlaying && durationSec>0){
+            val start = System.currentTimeMillis()
+            while(isPlaying){
+                val elapsed = (System.currentTimeMillis()-start)/1000f
+                prog = (elapsed / durationSec).coerceIn(0f,1f)
+                if(prog>=1f) break
+                kotlinx.coroutines.delay(50)
+            }
+        } else if(!isPlaying) prog = 0f
+    }
+    Row(verticalAlignment=Alignment.CenterVertically, modifier=Modifier.combinedClickable(onClick=onTogglePlay, onLongClick=onLongClick)){
+        Surface(shape=CircleShape, color=if(isMine) Color.White.copy(0.22f) else MaterialTheme.colorScheme.primaryContainer, modifier=Modifier.size(38.dp)){
+            Box(contentAlignment=Alignment.Center, modifier=Modifier.fillMaxSize()){
+                Icon(if(isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint=if(isMine) Color.White else MaterialTheme.colorScheme.primary, modifier=Modifier.size(22.dp))
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.width(140.dp)){
+            // волна 20 столбиков
+            Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(2.dp)){
+                repeat(20){ i ->
+                    val base = 6f + (kotlin.math.abs(kotlin.math.sin(i*0.9f)) * 14f)
+                    val h = if(isPlaying){
+                        val phase = infinite.animateFloat(initValue=base*0.6f, targetValue=base, animationSpec=infiniteRepeatable(tween(350 + i*30), RepeatMode.Reverse), label="p$i").value
+                        phase
+                    } else base
+                    val played = i/20f < prog
+                    Box(Modifier.width(3.dp).height(h.dp).clip(RoundedCornerShape(2.dp)).background(if(played) (if(isMine) Color.White else MaterialTheme.colorScheme.primary) else (if(isMine) Color.White.copy(0.35f) else MaterialTheme.colorScheme.outlineVariant)))
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween){
+                Text(if(isPlaying) String.format("%d:%02d", (durationSec*prog).toInt()/60, (durationSec*prog).toInt()%60) else "Голосовое", style=MaterialTheme.typography.labelSmall, color=if(isMine) Color.White.copy(0.9f) else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${durationSec}с", style=MaterialTheme.typography.labelSmall, color=if(isMine) Color.White.copy(0.7f) else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
