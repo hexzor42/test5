@@ -467,7 +467,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                         )
                         Spacer(Modifier.width(8.dp))
                         if (input.isBlank() && editing==null) {
-                            Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primary)
+                            Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primary)
                                 .pointerInput(Unit){ detectTapGestures(onPress={ startRecord(); tryAwaitRelease(); stopRecord(false) }) }, contentAlignment=Alignment.Center){
                                 Icon(Icons.Default.Mic, contentDescription="Удерживайте для голосового", tint=Color.White)
                             }
@@ -531,7 +531,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
             LazyColumn(state=listState, modifier=Modifier.fillMaxSize().padding(horizontal=8.dp).pointerInput(Unit){
                 detectTapGestures(onTap = { focusManager.clearFocus(); keyboardController?.hide() })
             }, contentPadding=PaddingValues(vertical=8.dp)){
-                if (loadingMore) item{ Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment=Alignment.Center){ CircularProgressIndicator(modifier=Modifier.size(20.dp)) } }
+                if (loadingMore) item{ Box(modifier = Modifier.fillMaxWidth().padding(8.dp), contentAlignment=Alignment.Center){ CircularProgressIndicator(modifier=Modifier.size(20.dp)) } }
                 if (detail?.pinnedMessageIds?.isNotEmpty()==true) {
                     item{
                         Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer), modifier=Modifier.fillMaxWidth().padding(bottom=8.dp)){
@@ -740,7 +740,7 @@ private fun MessageBubble(
                     val previewText = replyPreview?.let { it.text ?: when(it.type){ "voice"->"🎙 Голосовое"; "image"->"📷 Фото"; "file"->"📎 Файл"; "poll"->"📊 Опрос"; else->it.type } } ?: "сообщение #${msg.replyTo}"
                     Surface(color=if(mine) Color.White.copy(alpha=0.2f) else MaterialTheme.colorScheme.surfaceVariant, shape=RoundedCornerShape(8.dp), modifier=Modifier.fillMaxWidth().padding(bottom=6.dp)){
                         Row(Modifier.padding(6.dp), verticalAlignment=Alignment.CenterVertically){
-                            Box(Modifier.width(3.dp).height(24.dp).background(if(mine) Color.White else MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
+                            Box(modifier = Modifier.width(3.dp).height(24.dp).background(if(mine) Color.White else MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
                             Spacer(Modifier.width(6.dp))
                             Column{ Text("Ответ", style=MaterialTheme.typography.labelSmall, color=if(mine) Color.White.copy(0.9f) else MaterialTheme.colorScheme.primary); Text(previewText, maxLines=1, overflow=TextOverflow.Ellipsis, style=MaterialTheme.typography.bodySmall, color=if(mine) Color.White.copy(0.85f) else MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
@@ -846,7 +846,7 @@ private fun MessageBubble(
                             }
                             if (r.mine) {
                                 Spacer(Modifier.width(2.dp))
-                                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF6C5CE7)))
+                                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF6C5CE7)))
                             }
                         }
                     }
@@ -954,7 +954,7 @@ private fun RecordingBar(recordSec: Int, onCancel: ()->Unit, onSend: ()->Unit){
         Row(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=12.dp), verticalAlignment=Alignment.CenterVertically){
             // пульсирующий микрофон
             val scale by infinite.animateFloat(initialValue=1f, targetValue=1.15f, animationSpec=infiniteRepeatable(tween(500, easing=FastOutSlowInEasing), RepeatMode.Reverse), label="micPulse")
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFFFF5E78)), contentAlignment=Alignment.Center){
+            Box(modifier = Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFFFF5E78)), contentAlignment=Alignment.Center){
                 Icon(Icons.Default.Mic, null, tint=Color.White, modifier=Modifier.size(20.dp).let{ if(scale!=1f) it else it })
             }
             Spacer(Modifier.width(12.dp))
@@ -964,7 +964,7 @@ private fun RecordingBar(recordSec: Int, onCancel: ()->Unit, onSend: ()->Unit){
                 Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(3.dp)){
                     repeat(24){ i ->
                         val h by infinite.animateFloat(initialValue=6f, targetValue=20f + (i%5)*3f, animationSpec=infiniteRepeatable(tween(300 + i*20, easing=LinearEasing), RepeatMode.Reverse), label="bar$i")
-                        Box(Modifier.width(3.dp).height(h.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha=0.7f + 0.3f * (i/24f))))
+                        Box(modifier = Modifier.width(3.dp).height(h.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha=0.7f + 0.3f * (i/24f))))
                     }
                 }
                 Text("свайп для отмены • отпустите для отправки", style=MaterialTheme.typography.labelSmall, color=Color.White.copy(0.6f))
@@ -1010,7 +1010,7 @@ private fun VoiceBubble(isPlaying: Boolean, isMine: Boolean, durationSec: Int, o
                         phase
                     } else base
                     val played = i/20f < prog
-                    Box(Modifier.width(3.dp).height(h.dp).clip(RoundedCornerShape(2.dp)).background(if(played) (if(isMine) Color.White else MaterialTheme.colorScheme.primary) else (if(isMine) Color.White.copy(0.35f) else MaterialTheme.colorScheme.outlineVariant)))
+                    Box(modifier = Modifier.width(3.dp).height(h.dp).clip(RoundedCornerShape(2.dp)).background(if(played) (if(isMine) Color.White else MaterialTheme.colorScheme.primary) else (if(isMine) Color.White.copy(0.35f) else MaterialTheme.colorScheme.outlineVariant)))
                 }
             }
             Spacer(Modifier.height(2.dp))

@@ -93,7 +93,7 @@ fun ProfileScreen(api: ApiService, onBack: () -> Unit) {
                 if (avatarUrl != null) {
                     AsyncImage(model = ApiFactory.fileUrl(avatarUrl), contentDescription = null, modifier = Modifier.size(132.dp).clip(CircleShape).background(Color(0xFF2A2640)))
                 } else {
-                    Box(Modifier.size(132.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF6C5CE7), Color(0xFFA78BFA))), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.size(132.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF6C5CE7), Color(0xFFA78BFA)))), contentAlignment = Alignment.Center) {
                         Text((me?.displayName?.take(1) ?: "C").uppercase(), color = Color.White, fontSize = 52.sp, fontWeight = FontWeight.Black)
                     }
                 }

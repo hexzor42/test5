@@ -124,7 +124,7 @@ fun ChatsScreen(
                             Spacer(Modifier.width(8.dp))
                             Text("Чаты", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Spacer(Modifier.width(6.dp))
-                            Box(Modifier.size(18.dp).clip(CircleShape).background(Color(0xFFFF3B30)), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(Color(0xFFFF3B30)), contentAlignment = Alignment.Center) {
                                 Text("3", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -134,7 +134,7 @@ fun ChatsScreen(
                             Icon(Icons.Default.PowerSettingsNew, null, tint = Color.White.copy(0.85f), modifier = Modifier.size(20.dp))
                         }
                         IconButton(onClick = { showSearchDialog = true }, modifier = Modifier.size(34.dp)) {
-                            Box(Modifier.size(28.dp).clip(CircleShape).background(Color.White.copy(0.12f)), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.size(28.dp).clip(CircleShape).background(Color.White.copy(0.12f)), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Default.Add, null, tint = Color.White, modifier = Modifier.size(16.dp))
                             }
                         }
@@ -208,12 +208,12 @@ fun ChatsScreen(
                     Text("Поиск", color = Color.White.copy(0.5f), fontSize = 15.sp, modifier = Modifier.weight(1f))
                 } else {
                     // когда вводится - показываем TextField прозрачный
-                    Box(Modifier.weight(1f)) {
+                    Box(modifier = Modifier.weight(1f)) {
                         // используем BasicTextField имитацию через clickable + Text? Проще TextField
                     }
                 }
                 // Для ввода используем невидимый TextField поверх
-                Box(Modifier.weight(1f).height(22.dp)) {
+                Box(modifier = Modifier.weight(1f).height(22.dp)) {
                     // Прозрачный ввод - костыль но рабочий
                     androidx.compose.material3.TextField(
                         value = query, onValueChange = { query = it },
@@ -251,7 +251,7 @@ fun ChatsScreen(
                             Text(name, color = if (selected) Color.White else Color.White.copy(0.72f), fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
                             if (name == "Клан") {
                                 Spacer(Modifier.width(6.dp))
-                                Box(Modifier.clip(CircleShape).background(Color(0xFF6C5CE7)).padding(horizontal = 6.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
+                                Box(modifier = Modifier.clip(CircleShape).background(Color(0xFF6C5CE7)).padding(horizontal = 6.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
                                     Text("1", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
@@ -270,7 +270,7 @@ fun ChatsScreen(
                         .background(Color(0xFF14132A).copy(0.7f)).padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(Modifier.size(32.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF6C5CE7), Color(0xFFFF6B9E))), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.size(32.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF6C5CE7), Color(0xFFFF6B9E)))), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Add, null, tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(10.dp))
@@ -285,11 +285,11 @@ fun ChatsScreen(
 
             // Список чатов
             if (loading) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color(0xFF6C5CE7)) }
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color(0xFF6C5CE7)) }
             } else if (filteredChats.isEmpty()) {
-                Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(64.dp).clip(CircleShape).background(Color(0xFF1E1C2E)), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.size(64.dp).clip(CircleShape).background(Color(0xFF1E1C2E)), contentAlignment = Alignment.Center) {
                             Icon(Icons.Default.ChatBubbleOutline, null, tint = Color(0xFF6C5CE7), modifier = Modifier.size(28.dp))
                         }
                         Spacer(Modifier.height(12.dp)); Text("Пока нет чатов", color = Color.White, fontWeight = FontWeight.Bold)
@@ -373,8 +373,8 @@ private fun StoriesCollapsedBar(stories: List<StoryFeedDto>, onAddStory: () -> U
     ) {
         // Add story
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onAddStory() }) {
-            Box(Modifier.size(58.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF6C5CE7), Color(0xFFFF6B9E))), contentAlignment = Alignment.Center).padding(2.dp)) {
-                Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF1E1C2E)), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.size(58.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF6C5CE7), Color(0xFFFF6B9E))), contentAlignment = Alignment.Center).padding(2.dp)) {
+                Box(modifier = Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF1E1C2E)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Add, null, tint = Color.White, modifier = Modifier.size(22.dp))
                 }
             }
@@ -382,7 +382,7 @@ private fun StoriesCollapsedBar(stories: List<StoryFeedDto>, onAddStory: () -> U
         }
         stories.take(8).forEach { feed ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(58.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF6C5CE7), Color(0xFFA78BFA), Color(0xFFFF6B9E))), contentAlignment = Alignment.Center).padding(2.dp)) {
+                Box(modifier = Modifier.size(58.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF6C5CE7), Color(0xFFA78BFA), Color(0xFFFF6B9E))), contentAlignment = Alignment.Center).padding(2.dp)) {
                     AsyncImage(model = ApiFactory.fileUrl(feed.user.avatarUrl) ?: feed.stories.firstOrNull()?.fileUrl?.let { ApiFactory.fileUrl(it) }, contentDescription = null, modifier = Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF2A2640)))
                 }
                 Spacer(Modifier.height(4.dp)); Text(feed.user.displayName.take(8), color = Color.White, fontSize = 10.sp, maxLines = 1)
@@ -406,8 +406,8 @@ private fun ChatRowPremium(chat: ChatDto, isPinned: Boolean, editMode: Boolean, 
             AvatarPremium(url = chat.avatarUrl, fallback = (chat.title?.take(1) ?: "#").uppercase(), size = 54)
             // онлайн индикатор
             if (chat.otherUser?.online == true) {
-                Box(Modifier.size(14.dp).clip(CircleShape).background(Color(0xFF0A0820)).padding(2.dp).align(Alignment.BottomEnd)) {
-                    Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF4ADE80)))
+                Box(modifier = Modifier.size(14.dp).clip(CircleShape).background(Color(0xFF0A0820)).padding(2.dp).align(Alignment.BottomEnd)) {
+                    Box(modifier = Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF4ADE80)))
                 }
             }
         }
@@ -457,26 +457,26 @@ private fun ChatRowPremium(chat: ChatDto, isPinned: Boolean, editMode: Boolean, 
                 }
                 // пин справа как на скрине серый
                 if (isPinned) {
-                    Box(Modifier.size(18.dp).clip(CircleShape).background(Color.White.copy(0.12f)), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(Color.White.copy(0.12f)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.PushPin, null, tint = Color.White.copy(0.6f), modifier = Modifier.size(10.dp))
                     }
                 }
                 if (chat.unread > 0) {
                     // синий бейдж как на скрине справа
                     val text = if (chat.unread > 99) "99+" else chat.unread.toString()
-                    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF2AABEE)).padding(horizontal = 6.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF2AABEE)).padding(horizontal = 6.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
                         Text(text, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                     // если на скрине было 12K серый
                     if (chat.unread > 1000) {
                         Spacer(Modifier.width(4.dp))
-                        Box(Modifier.clip(CircleShape).background(Color(0xFF2E2E2E)).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                        Box(modifier = Modifier.clip(CircleShape).background(Color(0xFF2E2E2E)).padding(horizontal = 6.dp, vertical = 2.dp)) {
                             Text("12K", color = Color.White.copy(0.7f), fontSize = 10.sp)
                         }
                     }
                 } else if (chat.pinnedCount > 0) {
                     // для каналов с большим количеством
-                    Box(Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(0.12f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                    Box(modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(0.12f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
                         Text(chat.pinnedCount.toString(), color = Color.White.copy(0.7f), fontSize = 10.sp)
                     }
                 } else {
@@ -503,7 +503,7 @@ fun AvatarPremium(url: String?, fallback: String, size: Int = 54) {
             'Л' -> listOf(Color(0xFF6C5CE7), Color(0xFFA78BFA))
             else -> listOf(Color(0xFF2A2650), Color(0xFF6C5CE7))
         }
-        Box(Modifier.size(size.dp).clip(CircleShape).background(Brush.linearGradient(colors)), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(size.dp).clip(CircleShape).background(Brush.linearGradient(colors)), contentAlignment = Alignment.Center) {
             Text(fallback.uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size * 0.38).sp)
         }
     }
