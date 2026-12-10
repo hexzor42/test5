@@ -834,7 +834,7 @@ private fun MessageBubble(
                     color = Color(0xFF2C2A3A).copy(alpha = 0.92f),
                     tonalElevation = 2.dp,
                     shadowElevation = 2.dp,
-                    modifier = Modifier.clickable { msg.reactions.firstOrNull()?.let { onReact(it.emoji) } }
+                    modifier = Modifier.clickable(onClick = { msg.reactions.firstOrNull()?.let { onReact(it.emoji) } })
                 ) {
                     Row(Modifier.padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         msg.reactions.forEachIndexed { idx, r ->
