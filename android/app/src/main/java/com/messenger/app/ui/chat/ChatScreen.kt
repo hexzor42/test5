@@ -828,7 +828,7 @@ private fun MessageBubble(
         }
         // Реакции — огонёк как на скрине, полупрозрачным бейджем на углу баббла, а не отдельным сообщением
         if(msg.reactions.isNotEmpty() && !msg.deleted){
-            modifier = Modifier.clickable(onClick = { msg.reactions.firstOrNull()?.let { onReact(it.emoji) } })
+            Box(modifier = Modifier.offset(y = (-6).dp).padding(start = if(mine) 0.dp else 8.dp, end = if(mine) 8.dp else 0.dp)) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = Color(0xFF2C2A3A).copy(alpha = 0.92f),
