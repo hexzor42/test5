@@ -14,8 +14,9 @@ class VoiceRecorder(private val context: Context) {
             setAudioSource(MediaRecorder.AudioSource.MIC)
             setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            setAudioEncodingBitRate(64_000)
-            setAudioSamplingRate(16_000)
+            setAudioEncodingBitRate(96_000)
+            setAudioSamplingRate(44_100)
+            setOutputRChannelsCompat()
             setOutputFile(outFile!!.absolutePath)
             prepare()
             start()
@@ -23,21 +24,31 @@ class VoiceRecorder(private val context: Context) {
         return outFile!!
     }
 
-    /** @return durationSec или null если не писалось */
+    private fun MediaRecorder.setOutputRChannelsCompat() {
+        try { setAudioChannels(1) } catch (_: Exception) {}
+    }
+
+    /** @return durationSec */
     fun stop(cancel: Boolean = false): Pair<File?, Int> {
         val f = outFile
         try { recorder?.apply { stop(); release() } } catch (_: Exception) {}
         recorder = null; outFile = null
         if (cancel) { f?.delete(); return null to 0 }
-        if (f == null || !f.exists()) return null to 0
-        // длительность по файлу — оценка, точнее через MediaPlayer
-        val dur = try {
-            android.media.MediaPlayer().apply { setDataSource(f.absolutePath); prepare() }
-                .let { it.duration / 1000; it.release(); it.duration / 1000 }
-        } catch (_: Exception) { 0 }
-        // fallback: размер/битрейт
-        val fallback = if (dur == 0) (f.length() * 8 / 64_000).toInt().coerceAtLeast(1) else dur
-        return f to fallback
+        if (f == null || !f.exists() || f.length() < 1024) return null to 0
+        // длительность через MediaPlayer корректно с release после получения duration
+        var durSec = 0
+        durSec = try {
+            val mp = android.media.MediaPlayer()
+            mp.setDataSource(f.absolutePath)
+            mp.prepare()
+            val ms = mp.duration
+            mp.release()
+            (ms / 1000).coerceAtLeast(1)
+        } catch (_: Exception) {
+            // fallback по размеру: 96kbps
+            (f.length() * 8 / 96_000).toInt().coerceAtLeast(1)
+        }
+        return f to durSec
     }
 
     fun isRecording() = recorder != null

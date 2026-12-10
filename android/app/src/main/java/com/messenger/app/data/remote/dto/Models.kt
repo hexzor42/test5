@@ -39,7 +39,9 @@ data class ChatDetailDto(
     val isEncrypted: Boolean = false,
     val createdAt: Long,
     val members: List<MemberDto>,
-    val pinnedMessageIds: List<Int> = emptyList()
+    val pinnedMessageIds: List<Int> = emptyList(),
+    val unread: Int = 0,
+    val pinnedMessages: List<MessageDto> = emptyList()
 )
 data class MemberDto(
     val id: Int, val username: String, val displayName: String,

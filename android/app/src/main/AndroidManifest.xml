@@ -17,7 +17,8 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Caducei"
         android:usesCleartextTraffic="true">
-        <activity android:name=".MainActivity" android:exported="true" android:theme="@style/Theme.Caducei">
+        <activity android:name=".MainActivity" android:exported="true" android:theme="@style/Theme.Caducei"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>
         <service android:name=".MessengerFirebaseService" android:exported="false">

@@ -18,7 +18,7 @@ router.get('/chats', (req, res) => {
 router.get('/chats/:id', (req, res) => {
   const id = Number(req.params.id);
   if (!memberOf.get(id, req.userId)) return res.status(403).json({ error: 'Not a member' });
-  const detail = chatDetail(id, new Set(req.app.locals.onlineUsers.keys()));
+  const detail = chatDetail(id, new Set(req.app.locals.onlineUsers.keys()), req.userId);
   res.json(detail);
 });
 

@@ -17,6 +17,7 @@ interface ApiService {
     @GET("api/auth/me") suspend fun me(): UserDto
     @GET("api/users/search") suspend fun searchUsers(@Query("q") q: String): List<UserDto>
     @GET("api/users/{id}") suspend fun userById(@Path("id") id: Int): UserDto
+    @PUT("api/users/me") suspend fun updateMe(@Body body: Map<String, String?>): UserDto
 
     @GET("api/chats") suspend fun chats(): List<ChatDto>
     @GET("api/chats/{id}") suspend fun chatDetail(@Path("id") id: Int): ChatDetailDto
@@ -44,6 +45,8 @@ interface ApiService {
 
     @PUT("api/keys/me") suspend fun uploadPublicKey(@Body body: Map<String, String>): Map<String,Boolean>
     @GET("api/keys/{userId}") suspend fun getPublicKey(@Path("userId") id: Int): Map<String, String?>
+    @POST("api/chats/{id}/keys") suspend fun putChatKey(@Path("id") chatId: Int, @Body body: Map<String, Any>): Map<String, Boolean>
+    @GET("api/chats/{id}/keys") suspend fun getChatKey(@Path("id") chatId: Int): Map<String, String>
 
     // stories 24h
     @Multipart @POST("api/stories") suspend fun postStory(@Part file: MultipartBody.Part, @Part("caption") caption: okhttp3.RequestBody?): Map<String, Any>

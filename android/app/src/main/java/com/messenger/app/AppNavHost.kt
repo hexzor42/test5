@@ -22,6 +22,7 @@ import com.messenger.app.ui.folders.FoldersScreen
 import com.messenger.app.ui.reports.ReportsScreen
 import com.messenger.app.ui.splash.SplashScreen
 import com.messenger.app.ui.subscription.SubscriptionScreen
+import com.messenger.app.ui.profile.ProfileScreen
 import com.messenger.app.ui.verification.VerificationScreen
 import kotlinx.coroutines.launch
 
@@ -74,6 +75,7 @@ fun AppNavHost() {
                 onOpenPremium={ nav.navigate("premium") },
                 onOpenReports={ nav.navigate("reports") },
                 onOpenVerification={ nav.navigate("verification") },
+                onOpenProfile={ nav.navigate("profile") },
                 onLogout={ scope.launch{ session.clear(); socket.disconnect(); nav.navigate("auth"){popUpTo("chats"){inclusive=true}} } })
         }
         composable("chat/{chatId}", arguments=listOf(navArgument("chatId"){type=NavType.IntType})){ bs->
@@ -101,6 +103,7 @@ fun AppNavHost() {
         composable("premium"){ SubscriptionScreen(api=api, onBack={ nav.popBackStack() }) }
         composable("reports"){ ReportsScreen(api=api, onBack={ nav.popBackStack() }) }
         composable("verification"){ VerificationScreen(api=api, onBack={ nav.popBackStack() }) }
+        composable("profile"){ ProfileScreen(api=api, onBack={ nav.popBackStack() }) }
         composable("sfu/{roomId}", arguments=listOf(navArgument("roomId"){type=NavType.IntType})){ bs->
             val rid=bs.arguments!!.getInt("roomId")
             SfuCallScreen(roomId=rid, chatId=rid, api=api, socket=socket, onLeave={ nav.popBackStack() })

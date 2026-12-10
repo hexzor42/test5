@@ -31,4 +31,27 @@ router.post('/chats/:id/encrypted', (req, res) => {
   res.json({ ok: true, enabled: !!enabled });
 });
 
+// POST /api/chats/:id/keys  { userId, encryptedKey } — сохранить AES ключ чата для пользователя (зашифрован его RSA)
+router.post('/chats/:id/keys', (req, res) => {
+  const chatId = Number(req.params.id);
+  const { userId, encryptedKey } = req.body || {};
+  const { memberOf, upsertChatKey } = require('../db');
+  if (!memberOf.get(chatId, req.userId)) return res.status(403).json({ error: 'Not a member' });
+  const targetId = Number(userId);
+  if (!targetId || !encryptedKey) return res.status(400).json({ error: 'userId and encryptedKey required' });
+  if (!memberOf.get(chatId, targetId)) return res.status(400).json({ error: 'Target not a member' });
+  upsertChatKey.run(chatId, targetId, String(encryptedKey), Date.now());
+  res.json({ ok: true });
+});
+
+// GET /api/chats/:id/keys — получить свой зашифрованный AES ключ для этого чата
+router.get('/chats/:id/keys', (req, res) => {
+  const chatId = Number(req.params.id);
+  const { memberOf, chatKeyForUser } = require('../db');
+  if (!memberOf.get(chatId, req.userId)) return res.status(403).json({ error: 'Not a member' });
+  const row = chatKeyForUser.get(chatId, req.userId);
+  if (!row) return res.status(404).json({ error: 'No key' });
+  res.json({ chatId, encryptedKey: row.encrypted_key });
+});
+
 module.exports = router;

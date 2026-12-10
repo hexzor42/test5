@@ -24,6 +24,8 @@ import com.messenger.app.data.local.CryptoManager
 import com.messenger.app.data.remote.ApiService
 import com.messenger.app.ui.theme.CaduceiColors
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import java.io.IOException
 
 @Composable
 fun AuthScreen(api: ApiService, onLoggedIn: (token: String, userId: Int) -> Unit) {
@@ -85,9 +87,22 @@ fun AuthScreen(api: ApiService, onLoggedIn: (token: String, userId: Int) -> Unit
             modifier = Modifier.fillMaxWidth()
         )
         if (error != null) {
-            Spacer(Modifier.height(10.dp))
-            Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.errorContainer), modifier=Modifier.fillMaxWidth()){
-                Text(error!!, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall, modifier=Modifier.padding(10.dp))
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                color = Color(0xFFFFE9E9),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+                shadowElevation = 0.dp
+            ) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = androidx.compose.foundation.shape.CircleShape, color = Color(0xFFFF3B30), modifier = Modifier.size(26.dp)) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                            Text("!", color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 14.sp)
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(error!!, color = Color(0xFF6B1A1A), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                }
             }
         }
         Spacer(Modifier.height(18.dp))
@@ -110,7 +125,7 @@ fun AuthScreen(api: ApiService, onLoggedIn: (token: String, userId: Int) -> Unit
                         } catch (_: Exception) {}
                         onLoggedIn(res.token, res.user.id)
                     } catch (e: Exception) {
-                        error = e.message ?: "Ошибка сети"
+                        error = prettyAuthError(e)
                     } finally { loading = false }
                 }
             },
@@ -136,4 +151,38 @@ fun AuthScreen(api: ApiService, onLoggedIn: (token: String, userId: Int) -> Unit
             modifier = Modifier.padding(horizontal = 8.dp)
         )
     }
+}
+
+private fun prettyAuthError(e: Exception): String {
+    // пробуем вытащить тело ошибки {error: "..."}
+    val msg = (e as? HttpException)?.let { ex ->
+        try {
+            val body = ex.response()?.errorBody()?.string()
+            // body: {"error":"Такой username уже существует"}
+            val m = Regex(""""error"\s*:\s*"([^"]+)"""").find(body ?: "")?.groupValues?.get(1)
+            m
+        } catch (_: Exception) { null }
+    } ?: e.message ?: ""
+
+    val low = msg.lowercase()
+    return when {
+        "already taken" in low || "уже существует" in low || "already exists" in low ->
+            "Такой username уже существует. Попробуйте другой, например ${generateSuggestion()}."
+        "email уже зарегистрирован" in low ->
+            "Этот email уже зарегистрирован. Войдите или используйте другой."
+        "username≥3" in low || "username, displayname" in low ->
+            "Заполните все поля корректно: username ≥3 символов, пароль ≥6."
+        "некорректный email" in low ->
+            "Проверьте email — он указан неверно."
+        "неверный логин" in low || "401" in msg || "unauthorized" in low ->
+            "Неверный логин или пароль. Проверьте данные."
+        msg.isBlank() || e is IOException ->
+            "Нет соединения с сервером. Проверьте интернет."
+        else -> msg
+    }
+}
+
+private fun generateSuggestion(): String {
+    val suffix = (100..999).random()
+    return "user$suffix"
 }

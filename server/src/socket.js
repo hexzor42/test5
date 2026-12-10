@@ -30,7 +30,9 @@ module.exports = function setupSocket(io, onlineUsers) {
       try {
         const chat = chatById.get(chatId); const sender = userById.get(userId);
         const title = chat.type === 'direct' ? sender.display_name : (chat.title || 'Группа');
-        const preview = msg.text || (msg.type === 'voice' ? '🎙 Голосовое' : msg.type === 'image' ? '📷 Фото' : msg.type === 'poll' ? '📊 Опрос' : '📎 Файл');
+        let preview = msg.text || (msg.type === 'voice' ? '🎙 Голосовое' : msg.type === 'image' ? '📷 Фото' : msg.type === 'poll' ? '📊 Опрос' : '📎 Файл');
+        if (msg.isEncrypted) preview = "🔒 Зашифрованное сообщение";
+        if (chat.is_encrypted) preview = "🔒 Зашифрованное сообщение";
         notifyChat(chatId, userId, preview, title);
       } catch (_) {}
     });

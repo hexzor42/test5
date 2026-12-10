@@ -372,21 +372,47 @@ function chatList(userId, onlineSet) {
       const other = membersOf.all(r.id).find((m) => m.id !== userId);
       if (other) { title = other.display_name; otherUser = publicUser(other, onlineSet); }
     }
+    // Для E2E чатов не светим шифртекст в превью — показываем заглушку
+    let lastText = r.last_text || null;
+    if (r.is_encrypted && lastText) lastText = "🔒 Зашифрованное сообщение";
+    else if (r.last_type === 'image' && lastText == null) lastText = "📷 Фото";
+    else if (r.last_type === 'voice' && lastText == null) lastText = "🎙 Голосовое";
+    else if (r.last_type === 'file' && lastText == null) lastText = "📎 Файл";
     return {
       id: r.id, type: r.type, title, avatarUrl: r.avatar_url || null,
-      isEncrypted: !!r.is_encrypted, lastText: r.last_text || null, lastType: r.last_type || null,
+      isEncrypted: !!r.is_encrypted, lastText, lastType: r.last_type || null,
       lastAt: r.last_at || r.created_at, unread: r.unread, pinnedCount: r.pinned_count, otherUser,
     };
   });
 }
-function chatDetail(chatId, onlineSet) {
+function chatDetail(chatId, onlineSet, viewerId = null) {
   const c = chatById.get(chatId);
   if (!c) return null;
   const members = membersOf.all(chatId).map((m) => ({ ...publicUser(m, onlineSet), role: m.role }));
   const pinned = db.prepare('SELECT message_id FROM pinned_messages WHERE chat_id = ? ORDER BY pinned_at DESC').all(chatId).map(r=>r.message_id);
+  // unread для текущего пользователя
+  let unread = 0;
+  if (viewerId != null) {
+    try {
+      const lr = db.prepare('SELECT last_read_at FROM chat_members WHERE chat_id=? AND user_id=?').get(chatId, viewerId);
+      const lastRead = lr ? lr.last_read_at : 0;
+      const row = db.prepare('SELECT COUNT(*) as c FROM messages WHERE chat_id=? AND id > ? AND sender_id != ? AND deleted=0').get(chatId, lastRead, viewerId);
+      unread = row ? row.c : 0;
+    } catch {}
+  }
+  // детальная инфа о закрепах (для полупрозрачного баннера)
+  let pinnedMessages = [];
+  if (pinned.length) {
+    try {
+      const placeholders = pinned.map(()=>'?').join(',');
+      const rows = db.prepare(`SELECT * FROM messages WHERE id IN (${placeholders})`).all(...pinned);
+      pinnedMessages = withReactions(rows, viewerId || 0);
+    } catch {}
+  }
   return {
     id: c.id, type: c.type, title: c.title, avatarUrl: c.avatar_url || null,
     ownerId: c.owner_id, isEncrypted: !!c.is_encrypted, createdAt: c.created_at, members, pinnedMessageIds: pinned,
+    unread, pinnedMessages,
   };
 }
 
@@ -656,6 +682,21 @@ const setUserVerified = db.prepare(`UPDATE users SET is_verified=?, verified_at=
 const setUserAdmin = db.prepare(`UPDATE users SET is_admin=? WHERE id=?`);
 
 // push tokens
+// ── E2E chat keys: каждый участник хранит AES ключ чата, зашифрованный его RSA публичным ключом
+db.exec(`
+CREATE TABLE IF NOT EXISTS chat_keys (
+  chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  encrypted_key TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (chat_id, user_id)
+);
+`);
+
+const upsertChatKey = db.prepare('INSERT OR REPLACE INTO chat_keys (chat_id, user_id, encrypted_key, created_at) VALUES (?, ?, ?, ?)');
+const chatKeyForUser = db.prepare('SELECT encrypted_key FROM chat_keys WHERE chat_id = ? AND user_id = ?');
+const chatKeysForChat = db.prepare('SELECT user_id, encrypted_key FROM chat_keys WHERE chat_id = ?');
+
 const upsertPushToken = db.prepare('INSERT OR IGNORE INTO push_tokens (user_id, token, created_at) VALUES (?, ?, ?)');
 const tokensForChat = db.prepare(`SELECT pt.token FROM push_tokens pt WHERE pt.user_id IN (SELECT user_id FROM chat_members WHERE chat_id = ? AND user_id != ?)`);
 const deletePushToken = db.prepare('DELETE FROM push_tokens WHERE token = ?');
@@ -677,6 +718,7 @@ module.exports = {
   insertCryptoInvoice, cryptoInvoiceById, cryptoInvoicesForUser, cryptoInvoicesForBot, updateCryptoInvoiceStatus, cryptoProvidersAll,
   userByEmail,
   allSubscriptionPlans, subscriptionPlanById, subscriptionPlanByCode, insertSubscription, subscriptionById, subscriptionsForUser, activeSubscriptionForUser, updateSubscriptionStatus, updateSubscriptionPayUrl, insertSubscriptionPayment, subscriptionPayments,
+  upsertChatKey, chatKeyForUser, chatKeysForChat,
   upsertPushToken, tokensForChat, deletePushToken,
   // reports & verification
   insertReport, reportById, reportsAll, reportsByReporter, reportsPending, updateReportStatus, reportsCountPending,

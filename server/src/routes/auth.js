@@ -17,7 +17,7 @@ router.post('/register', (req, res) => {
   if (email && !isValidEmail(email))
     return res.status(400).json({ error: 'Некорректный email' });
   if (userByUsername.get(username))
-    return res.status(409).json({ error: 'Username already taken' });
+    return res.status(409).json({ error: 'Такой username уже существует' });
   if (email && userByEmail.get(email.toLowerCase()))
     return res.status(409).json({ error: 'Email уже зарегистрирован' });
 

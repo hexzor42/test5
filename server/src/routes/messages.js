@@ -52,7 +52,8 @@ router.post('/chats/:id/messages', (req, res) => {
     const chat = chatById.get(chatId);
     const sender = userById.get(req.userId);
     const title = chat.type === 'direct' ? sender.display_name : (chat.title || 'Группа');
-    const preview = pollOptions ? '📊 Опрос' : (msg.text || (msg.type === 'voice' ? '🎙 Голосовое' : msg.type === 'image' ? '📷 Фото' : '📎 Файл'));
+    let preview = pollOptions ? '📊 Опрос' : (msg.text || (msg.type === 'voice' ? '🎙 Голосовое' : msg.type === 'image' ? '📷 Фото' : '📎 Файл'));
+    if (msg.isEncrypted) preview = "🔒 Зашифрованное сообщение";
     notifyChat(chatId, req.userId, preview, title);
   } catch (_) {}
   res.status(201).json(enrichPoll(msg));
