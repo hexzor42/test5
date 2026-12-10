@@ -373,7 +373,7 @@ private fun StoriesCollapsedBar(stories: List<StoryFeedDto>, onAddStory: () -> U
     ) {
         // Add story
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onAddStory() }) {
-            Box(modifier = Modifier.size(58.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF6C5CE7), Color(0xFFFF6B9E))), contentAlignment = Alignment.Center).padding(2.dp)) {
+            Box(modifier = Modifier.size(58.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF6C5CE7), Color(0xFFFF6B9E)))).padding(2.dp), contentAlignment = Alignment.Center) {
                 Box(modifier = Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF1E1C2E)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Add, null, tint = Color.White, modifier = Modifier.size(22.dp))
                 }
@@ -382,7 +382,7 @@ private fun StoriesCollapsedBar(stories: List<StoryFeedDto>, onAddStory: () -> U
         }
         stories.take(8).forEach { feed ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(modifier = Modifier.size(58.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF6C5CE7), Color(0xFFA78BFA), Color(0xFFFF6B9E))), contentAlignment = Alignment.Center).padding(2.dp)) {
+                Box(modifier = Modifier.size(58.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF6C5CE7), Color(0xFFA78BFA), Color(0xFFFF6B9E)))).padding(2.dp), contentAlignment = Alignment.Center) {
                     AsyncImage(model = ApiFactory.fileUrl(feed.user.avatarUrl) ?: feed.stories.firstOrNull()?.fileUrl?.let { ApiFactory.fileUrl(it) }, contentDescription = null, modifier = Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF2A2640)))
                 }
                 Spacer(Modifier.height(4.dp)); Text(feed.user.displayName.take(8), color = Color.White, fontSize = 10.sp, maxLines = 1)

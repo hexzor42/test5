@@ -42,6 +42,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import coil.compose.AsyncImage
@@ -176,7 +177,7 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
         launch { socket.deleted.collect { e -> if (e.chatId==chatId) messages = messages.map{ if(it.id==e.id) it.copy(deleted=true, text=null, fileUrl=null) else it } } }
         launch { socket.pinned.collect { e -> if(e.chatId==chatId) { detail = detail?.copy(pinnedMessageIds = if(e.pinned) detail!!.pinnedMessageIds + e.messageId else detail!!.pinnedMessageIds - e.messageId); messages = messages.map{ if(it.id==e.messageId) it.copy(isPinned=e.pinned) else it } } } }
         launch { socket.poll.collect { e -> messages = messages.map{ if(it.id==e.messageId) it.copy(poll=e.votes) else it } } }
-        launch { socket.reaction.collect { upd -> var m=upd; if(detail?.isEncrypted==true && m.isEncrypted){ val txt=m.text; if(txt!=null){ var k=crypto.getChatKey(chatId); if(k==null) k=try{ ensureChatKey()}catch(e:Exception){null}; if(k!=null) try{m=m.copy(text=crypto.aesDecrypt(txt,k))}catch(e: Exception) {}} }; messages = messages.map{ if(it.id==m.id) m else it } } }
+        launch { socket.reaction.collect { upd -> var m=upd; if(detail?.isEncrypted==true && m.isEncrypted){ val txt=m.text; if(txt!=null){ var k=crypto.getChatKey(chatId); if(k==null) k=try{ ensureChatKey()}catch(e:Exception){null}; val k0=k; if(k0!=null) try{m=m.copy(text=crypto.aesDecrypt(txt,k0))}catch(e: Exception) {}} }; messages = messages.map{ if(it.id==m.id) m else it } } }
         launch { socket.typing.collect { e -> if(e.chatId==chatId){ typingUser = if(e.isTyping) e.userId else null; if(e.isTyping){ delay(3000); typingUser=null } } } }
         launch { socket.chatUpdated.collect { if(it==chatId) { detail = try{ api.chatDetail(chatId) } catch(e: Exception) { detail }; if(detail?.isEncrypted==true) try{ ensureChatKey() } catch(_:Exception){} } } }
     }
@@ -194,7 +195,8 @@ fun ChatScreen(chatId: Int, api: ApiService, socket: SocketManager, crypto: Cryp
                     val dec = if (detail?.isEncrypted==true) {
                         var k=crypto.getChatKey(chatId)
                         if(k==null) k=try{ ensureChatKey()}catch(e:Exception){null}
-                        older.map{ m -> if(m.isEncrypted && m.text!=null && k!=null) try{ m.copy(text=crypto.aesDecrypt(m.text,k)) } catch(e: Exception) {m} else m }
+                        val k0=k
+                        older.map{ m -> if(m.isEncrypted && m.text!=null && k0!=null) try{ m.copy(text=crypto.aesDecrypt(m.text,k0)) } catch(e: Exception) {m} else m }
                     } else older
                     messages = dec + messages
                     hasMore = older.size >= 30
